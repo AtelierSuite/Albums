@@ -79,5 +79,15 @@ struct HorizontalSwipeGesture: UIGestureRecognizerRepresentable {
         ) -> Bool {
             true
         }
+
+        // The zoom transition's leading-edge dismiss pan tracks swipes from anywhere on the pic, so it would close the viewer when swiping to the previous pic.
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            otherGestureRecognizer is UIPanGestureRecognizer
+                && !(otherGestureRecognizer is HorizontalPanRecognizer)
+                && !(otherGestureRecognizer.view is UIScrollView)
+        }
     }
 }
