@@ -73,6 +73,22 @@ public enum PhotosSaver {
         }
     }
 
+    public static func save(imageData: Data) async throws {
+        try await PHPhotoLibrary.shared().performChanges {
+            let request = PHAssetCreationRequest.forAsset()
+            request.addResource(with: .photo, data: imageData, options: nil)
+        }
+    }
+
+    public static func save(videoURL: URL) async throws {
+        try await PHPhotoLibrary.shared().performChanges {
+            let request = PHAssetCreationRequest.forAsset()
+            let options = PHAssetResourceCreationOptions()
+            options.shouldMoveFile = false
+            request.addResource(with: .video, fileURL: videoURL, options: options)
+        }
+    }
+
     public static func save(_ items: [SharedItem], toCollectionsWithIDs collectionIDs: [String]) async throws {
         let collections = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: collectionIDs, options: nil)
         guard collections.count == collectionIDs.count else { throw MissingAlbums() }

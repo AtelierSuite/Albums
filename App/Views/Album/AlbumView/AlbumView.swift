@@ -63,6 +63,8 @@ struct AlbumView: View {
     @State var isIntelligentSortPresented: Bool = false
     @State var hasCompletedInitialLoad: Bool = false
     @State var movePayload: LibraryMovePayload?
+    @State var isPickingExportFolder: Bool = false
+    @State var exportPayload: ExportPicsPayload?
     @State var highlightedPicID: String?
 
     var isSearching: Bool {
@@ -204,6 +206,24 @@ struct AlbumView: View {
                     }
                 }
                 .environmentObject(libraryManager)
+            }
+            .sheet(item: $exportPayload) { payload in
+                ExportPicsView(payload: payload) {
+                    selectedPics.removeAll()
+                }
+            }
+            .background {
+                Color.clear
+                    .fileImporter(isPresented: $isPickingExportFolder,
+                                  allowedContentTypes: [.folder]) { result in
+                        if case .success(let folderURL) = result, !selectedPics.isEmpty {
+                            exportPayload = ExportPicsPayload(
+                                pics: selectedPics,
+                                destination: .files(folderURL),
+                                collectionID: DataActor.shared.collectionID
+                            )
+                        }
+                    }
             }
             .modifier(AlbumViewDialogs(
                 isConfirmingDeleteAlbum: $isConfirmingDeleteAlbum,
