@@ -243,13 +243,16 @@ struct MainSplitView: View {
                 NavigationStack {
                     PhotosFolderView(folder: wrapper.collectionList)
                         .navigationDestination(for: ViewPath.self) { viewPath in
-                            switch viewPath {
-                            case .photosFolder(let innerWrapper):
-                                PhotosFolderView(folder: innerWrapper.collectionList)
-                            case .photosAlbum(let innerWrapper):
-                                PhotosAlbumContentView(collection: innerWrapper.collection)
-                            default: Color.clear
+                            Group {
+                                switch viewPath {
+                                case .photosFolder(let innerWrapper):
+                                    PhotosFolderView(folder: innerWrapper.collectionList)
+                                case .photosAlbum(let innerWrapper):
+                                    PhotosAlbumContentView(collection: innerWrapper.collection)
+                                default: Color.clear
+                                }
                             }
+                            .macBackButton()
                         }
                 }
             default: Color.clear

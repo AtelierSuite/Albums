@@ -69,49 +69,52 @@ struct CollectionView: View {
                 }
             }
             .navigationDestination(for: ViewPath.self, destination: { viewPath in
-              switch viewPath {
-              case .library:
-                  AlbumView()
-                      .id(libraryManager.currentLibrary.id)
-              case .photosLibrary:
-                  PhotosCollectionView()
-              case .recentlyDeleted:
-                  RecentlyDeletedView()
-              case .album(let album):
-                  AlbumView(currentAlbum: album)
-              case .picViewer(let namespace):
-                  if let displayedPic = viewer.displayedPic {
+              Group {
+                  switch viewPath {
+                  case .library:
+                      AlbumView()
+                          .id(libraryManager.currentLibrary.id)
+                  case .photosLibrary:
+                      PhotosCollectionView()
+                  case .recentlyDeleted:
+                      RecentlyDeletedView()
+                  case .album(let album):
+                      AlbumView(currentAlbum: album)
+                  case .picViewer(let namespace):
+                      if let displayedPic = viewer.displayedPic {
+                          if #available(iOS 18, *) {
+                              PicViewer(pic: displayedPic)
+                              .navigationTransition(.zoom(sourceID: viewer.displayedPicID,
+                                                          in: namespace))
+                          } else {
+                              PicViewer(pic: displayedPic)
+                          }
+                      }
+                  case .photosFolder(let wrapper):
+                      PhotosFolderView(folder: wrapper.collectionList)
+                  case .photosAlbum(let wrapper):
+                      PhotosAlbumContentView(collection: wrapper.collection)
+                  case .photosAssetViewer(let wrapper, let namespace):
                       if #available(iOS 18, *) {
-                          PicViewer(pic: displayedPic)
-                          .navigationTransition(.zoom(sourceID: viewer.displayedPicID,
-                                                      in: namespace))
+                          PhotosAssetViewer(asset: wrapper.asset)
+                              .navigationTransition(.zoom(
+                                  sourceID: wrapper.asset.localIdentifier,
+                                  in: namespace))
                       } else {
+                          PhotosAssetViewer(asset: wrapper.asset)
+                      }
+                  case .picViewerRestore:
+                      if let displayedPic = viewer.displayedPic {
                           PicViewer(pic: displayedPic)
                       }
+                  case .photosAssetViewerRestore:
+                      if let displayedAsset = photosViewer.displayedAsset {
+                          PhotosAssetViewer(asset: displayedAsset)
+                      }
+                  default: Color.clear
                   }
-              case .photosFolder(let wrapper):
-                  PhotosFolderView(folder: wrapper.collectionList)
-              case .photosAlbum(let wrapper):
-                  PhotosAlbumContentView(collection: wrapper.collection)
-              case .photosAssetViewer(let wrapper, let namespace):
-                  if #available(iOS 18, *) {
-                      PhotosAssetViewer(asset: wrapper.asset)
-                          .navigationTransition(.zoom(
-                              sourceID: wrapper.asset.localIdentifier,
-                              in: namespace))
-                  } else {
-                      PhotosAssetViewer(asset: wrapper.asset)
-                  }
-              case .picViewerRestore:
-                  if let displayedPic = viewer.displayedPic {
-                      PicViewer(pic: displayedPic)
-                  }
-              case .photosAssetViewerRestore:
-                  if let displayedAsset = photosViewer.displayedAsset {
-                      PhotosAssetViewer(asset: displayedAsset)
-                  }
-              default: Color.clear
               }
+              .macBackButton()
             })
         }
     }
