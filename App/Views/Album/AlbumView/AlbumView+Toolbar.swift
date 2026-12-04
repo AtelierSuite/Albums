@@ -17,6 +17,7 @@ extension AlbumView {
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItemGroup(placement: .topBarTrailing) {
+                selectedPicsShareMenu
                 selectedPicsActionsMenu
                 Text("Shared.Selected.\(selectedPics.count)")
                     .foregroundStyle(.secondary)
@@ -50,6 +51,7 @@ extension AlbumView {
             }
             ToolbarSpacer(.flexible, placement: .bottomBar)
             ToolbarItemGroup(placement: .bottomBar) {
+                selectedPicsShareMenu
                 selectedPicsActionsMenu
                 Text("Shared.Selected.\(selectedPics.count)")
                     .foregroundStyle(.secondary)
@@ -128,6 +130,25 @@ extension AlbumView {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    var selectedPicsShareMenu: some View {
+        Menu("Shared.Share", systemImage: "square.and.arrow.up") {
+            Button(String(localized: "Share.SaveToPhotos", table: "Albums"),
+                   systemImage: "photo.on.rectangle.angled") {
+                exportPayload = ExportPicsPayload(
+                    pics: selectedPics,
+                    destination: .photos,
+                    collectionID: DataActor.shared.collectionID
+                )
+            }
+            Button(String(localized: "Share.SaveToFiles", table: "Albums"),
+                   systemImage: "folder") {
+                isPickingExportFolder = true
+            }
+        }
+        .disabled(selectedPics.isEmpty)
     }
 
     @ViewBuilder
