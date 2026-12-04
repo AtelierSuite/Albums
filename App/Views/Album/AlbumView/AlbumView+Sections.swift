@@ -6,7 +6,7 @@ extension AlbumView {
         Group {
             if !hideSectionHeaders {
                 Group {
-                    if UIDevice.current.userInterfaceIdiom == .phone {
+                    if UIDevice.current.userInterfaceIdiom == .phone || UIDevice.current.userInterfaceIdiom == .mac {
                         SectionHeader(title: String(localized: "Albums.Albums", table: "Albums"),
                                       count: albums.count)
                     } else {
@@ -76,7 +76,7 @@ extension AlbumView {
         Group {
             if !hideSectionHeaders {
                 Group {
-                    if UIDevice.current.userInterfaceIdiom == .phone {
+                    if UIDevice.current.userInterfaceIdiom == .phone || UIDevice.current.userInterfaceIdiom == .mac {
                         SectionHeader(title: String(localized: "Albums.Pics", table: "Albums"),
                                       count: hasFetchedPicCount ? picCount : pics.count)
                     } else {
