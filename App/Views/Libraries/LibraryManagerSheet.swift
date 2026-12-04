@@ -70,7 +70,7 @@ struct LibraryManagerSheet: View {
     }
 
     private var libraryList: some View {
-        List {
+        Form {
             Section {
                 ForEach(libraryManager.libraries) { library in
                     libraryRow(for: library)
@@ -86,6 +86,7 @@ struct LibraryManagerSheet: View {
                 Text("PhotosMode.Description", tableName: "More")
             }
         }
+        .formStyle(.grouped)
     }
 
     private var photosRow: some View {
@@ -108,6 +109,7 @@ struct LibraryManagerSheet: View {
             }
         }
         .tint(.primary)
+        .formRowButton()
     }
 
     private func libraryRow(for library: PicLibrary) -> some View {
@@ -145,6 +147,7 @@ struct LibraryManagerSheet: View {
             }
         }
         .tint(.primary)
+        .formRowButton()
         .swipeActions(edge: .leading) {
             if library.id != libraryManager.currentLibrary.id || isPhotosModeEnabled {
                 Button {

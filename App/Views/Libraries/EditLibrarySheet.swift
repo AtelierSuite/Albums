@@ -41,7 +41,7 @@ struct EditLibrarySheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            Form {
                 if UIDevice.current.userInterfaceIdiom != .phone,
                    library.id != libraryManager.currentLibrary.id || isPhotosModeEnabled {
                     Section {
@@ -154,6 +154,7 @@ struct EditLibrarySheet: View {
                     }
                 }
             }
+            .formStyle(.grouped)
             .tint(.accent)
             .navigationTitle(String(localized: "Libraries.Edit.Title", table: "Libraries"))
             .navigationBarTitleDisplayMode(.inline)

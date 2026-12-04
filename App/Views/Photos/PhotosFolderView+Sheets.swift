@@ -33,12 +33,13 @@ extension PhotosFolderView {
 
     func photosRenameAlbumSheet(_ collection: PHAssetCollection) -> some View {
         NavigationStack {
-            List {
+            Form {
                 Section {
                     TextField(collection.localizedTitle ?? "", text: $renameText)
                         .textInputAutocapitalization(.words)
                 }
             }
+            .formStyle(.grouped)
             .safeAreaInset(edge: .bottom) {
                 Button {
                     Task {

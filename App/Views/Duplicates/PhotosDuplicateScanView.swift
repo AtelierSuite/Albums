@@ -61,7 +61,7 @@ struct PhotosDuplicateScanView: View {
     }
 
     private var scanConfigContent: some View {
-        List {
+        Form {
             Section {
                 VStack(alignment: .leading, spacing: 8.0) {
                     Text("Duplicates.Sensitivity", tableName: "Photos")
@@ -103,6 +103,7 @@ struct PhotosDuplicateScanView: View {
                 }
             }
         }
+        .formStyle(.grouped)
     }
 
     private var autoSelectOptions: DuplicateAutoSelectOptions {

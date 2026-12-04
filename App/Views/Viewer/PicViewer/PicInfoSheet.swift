@@ -13,7 +13,7 @@ struct PicInfoSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            Form {
                 ContentCredentialsSection(result: result)
                 Section {
                     LabeledContent {
@@ -35,6 +35,7 @@ struct PicInfoSheet: View {
                     Text("Info.Details", tableName: "ContentCredentials")
                 }
             }
+            .formStyle(.grouped)
             .navigationTitle(Text("Info", tableName: "ContentCredentials"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

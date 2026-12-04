@@ -17,7 +17,7 @@ struct PhotosLibrarySheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            Form {
                 if UIDevice.current.userInterfaceIdiom != .phone, !isPhotosModeEnabled {
                     Section {
                         Button(String(localized: "Libraries.SetActive", table: "Libraries")) {
@@ -40,6 +40,7 @@ struct PhotosLibrarySheet: View {
                     Text("Experiments.NestedAlbums.Description", tableName: "More")
                 }
             }
+            .formStyle(.grouped)
             .tint(.accent)
             .navigationTitle(String(localized: "PhotosMode", table: "More"))
             .navigationBarTitleDisplayMode(.inline)
