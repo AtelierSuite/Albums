@@ -23,10 +23,6 @@ enum PHCollectionItem: Identifiable {
     var picCount: Int {
         switch self {
         case .album(let collection):
-            let estimated = collection.estimatedAssetCount
-            if estimated != NSNotFound {
-                return estimated
-            }
             let options = PHFetchOptions()
             options.predicate = NSPredicate(
                 format: "mediaType = %d OR mediaType = %d",
