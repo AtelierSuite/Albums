@@ -66,6 +66,7 @@ extension PicViewer {
         } action: { newWidth in
             swipeContentWidth = newWidth
         }
+        .contentShape(SwipeHitShape(insets: swipeHitInsets))
         .gesture(HorizontalSwipeGesture(isEnabled: magnification == 1.0, onChanged: trackSwipe) { translation, predicted, velocity in
             endSwipeTracking(translation: translation, predictedTranslation: predicted, velocity: velocity)
         })
@@ -91,6 +92,14 @@ extension PicViewer {
             .padding(.top, fitToScreen ? 0.0 : (isLandscape ? 4.0 : 20.0))
             .padding(.bottom, fitToScreen || isLandscape ? 0.0 : 20.0)
             .shadow(color: .black.opacity(imageShadowOpacity), radius: 4.0, x: 0.0, y: 4.0)
+    }
+
+    var swipeHitInsets: EdgeInsets {
+        guard !fitToScreen else { return EdgeInsets() }
+        if isLandscape {
+            return EdgeInsets(top: 8.0, leading: 0.0, bottom: 8.0, trailing: 8.0)
+        }
+        return EdgeInsets(top: 20.0, leading: 20.0, bottom: 0.0, trailing: 20.0)
     }
 
     var swipeSlideDistance: CGFloat {
@@ -391,5 +400,17 @@ extension PicViewer {
         Task {
             await navigation.showInAlbum(picID: pic.id, albumID: albumID, libraryID: libraryID)
         }
+    }
+}
+
+private struct SwipeHitShape: Shape {
+
+    var insets: EdgeInsets
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX - insets.leading,
+                    y: rect.minY - insets.top,
+                    width: rect.width + insets.leading + insets.trailing,
+                    height: rect.height + insets.top + insets.bottom))
     }
 }
