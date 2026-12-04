@@ -9,6 +9,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate {
     fileprivate static let identifier = NSUserInterfaceItemIdentifier("ViewerWindow")
 
     private(set) var value: ViewerWindowValue
+    private var keyMonitor: Any?
 
     static func open(_ value: ViewerWindowValue) {
         if let existing = openControllers.first(where: { $0.value.selectedID == value.selectedID }) {
@@ -55,6 +56,24 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate {
         window.isRestorable = true
         window.restorationClass = ViewerWindowRestoration.self
         window.delegate = self
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, self.handleArrowKey(event) else { return event }
+            return nil
+        }
+    }
+
+    private func handleArrowKey(_ event: NSEvent) -> Bool {
+        guard let window, event.window === window, window.attachedSheet == nil,
+              !(window.firstResponder is NSText),
+              event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else { return false }
+        let command: ViewerNavigateCommand
+        switch event.keyCode {
+        case 123: command = .previous
+        case 124: command = .next
+        default: return false
+        }
+        NotificationCenter.default.post(name: .viewerNavigateCommand, object: command)
+        return true
     }
 
     @available(*, unavailable)
@@ -75,6 +94,10 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        if let keyMonitor {
+            NSEvent.removeMonitor(keyMonitor)
+            self.keyMonitor = nil
+        }
         Self.openControllers.removeAll { $0 === self }
     }
 }

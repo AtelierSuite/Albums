@@ -257,16 +257,5 @@ struct PicViewer: View {
                 }
             }
         }
-#if os(macOS)
-        .focusable()
-        .onKeyPress(.leftArrow) {
-            viewer.navigateToPrevious()
-            return .handled
-        }
-        .onKeyPress(.rightArrow) {
-            viewer.navigateToNext()
-            return .handled
-        }
-#endif
     }
 }
