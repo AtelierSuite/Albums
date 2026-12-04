@@ -137,11 +137,15 @@ struct MainSplitView: View {
 
     var sidebar: some View {
         List(selection: $selectedView) {
+#if os(macOS)
+                LibrariesSidebarSection(isLibraryManagerPresented: $isLibraryManagerPresented)
+#else
                 Section {
                     LibrarySwitcherMenu(
                         isLibraryManagerPresented: $isLibraryManagerPresented
                     )
                 }
+#endif
                 Section {
                     NavigationLink(value: ViewPath.collection) {
                         Label {
