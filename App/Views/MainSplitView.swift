@@ -137,11 +137,15 @@ struct MainSplitView: View {
 
     var sidebar: some View {
         List(selection: $selectedView) {
+#if os(macOS)
+                LibrariesSidebarSection(isLibraryManagerPresented: $isLibraryManagerPresented)
+#else
                 Section {
                     LibrarySwitcherMenu(
                         isLibraryManagerPresented: $isLibraryManagerPresented
                     )
                 }
+#endif
                 Section {
                     NavigationLink(value: ViewPath.collection) {
                         Label {
@@ -239,13 +243,16 @@ struct MainSplitView: View {
                 NavigationStack {
                     PhotosFolderView(folder: wrapper.collectionList)
                         .navigationDestination(for: ViewPath.self) { viewPath in
-                            switch viewPath {
-                            case .photosFolder(let innerWrapper):
-                                PhotosFolderView(folder: innerWrapper.collectionList)
-                            case .photosAlbum(let innerWrapper):
-                                PhotosAlbumContentView(collection: innerWrapper.collection)
-                            default: Color.clear
+                            Group {
+                                switch viewPath {
+                                case .photosFolder(let innerWrapper):
+                                    PhotosFolderView(folder: innerWrapper.collectionList)
+                                case .photosAlbum(let innerWrapper):
+                                    PhotosAlbumContentView(collection: innerWrapper.collection)
+                                default: Color.clear
+                                }
                             }
+                            .macBackButton()
                         }
                 }
             default: Color.clear

@@ -12,7 +12,7 @@ struct PhotosFolderPickerView: View {
     @State private var hasFetched: Bool = false
 
     var body: some View {
-        List {
+        Form {
             if hasFetched {
                 if folders.isEmpty {
                     Text("Photos.NoFolders", tableName: "Photos")
@@ -34,6 +34,7 @@ struct PhotosFolderPickerView: View {
                             Label(folder.localizedTitle ?? String(localized: "Import.Albums.Untitled", table: "Import"),
                                   systemImage: "folder")
                         }
+                        .formRowButton()
                     }
                 }
             } else {
@@ -41,6 +42,7 @@ struct PhotosFolderPickerView: View {
                     .frame(maxWidth: .infinity)
             }
         }
+        .formStyle(.grouped)
         .onAppear {
             if !hasFetched {
                 fetchFolders()

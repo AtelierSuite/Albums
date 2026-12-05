@@ -23,6 +23,7 @@ struct ZoomableModifier<ResetID: Hashable>: ViewModifier {
     @State private var panStart: PanStart?
     #if os(macOS)
     @Environment(\.appearsActive) private var appearsActive
+    @State private var scrollMonitor = ScrollWheelMonitor()
     #endif
 
     private struct PinchStart {
@@ -76,6 +77,17 @@ struct ZoomableModifier<ResetID: Hashable>: ViewModifier {
                 resetZoom(animated: false)
             }
             #if os(macOS)
+            .background {
+                ScrollWheelWindowReader(monitor: scrollMonitor)
+            }
+            .onAppear {
+                scrollMonitor.start { event in
+                    scrollPan(with: event)
+                }
+            }
+            .onDisappear {
+                scrollMonitor.stop()
+            }
             .onReceive(NotificationCenter.default.publisher(for: .viewerZoomCommand)) { notification in
                 guard appearsActive, let command = notification.object as? ViewerZoomCommand else { return }
                 switch command {
@@ -174,6 +186,24 @@ struct ZoomableModifier<ResetID: Hashable>: ViewModifier {
     }
 
     #if os(macOS)
+    private func scrollPan(with event: NSEvent) -> Bool {
+        guard scale > minimumZoomScale, pinchStart == nil, let contentView = event.window?.contentView else {
+            return false
+        }
+        let location = contentView.convert(event.locationInWindow, from: nil)
+        let point = contentView.isFlipped ? location : CGPoint(x: location.x, y: contentView.bounds.height - location.y)
+        guard containerFrame.contains(point) else { return false }
+        let multiplier: CGFloat = event.hasPreciseScrollingDeltas ? 1.0 : 10.0
+        let proposed = CGSize(width: offset.width + event.scrollingDeltaX * multiplier,
+                              height: offset.height + event.scrollingDeltaY * multiplier)
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            offset = clampedOffset(proposed, scale: scale)
+        }
+        return true
+    }
+
     private func zoom(by factor: CGFloat) {
         let target = min(max(scale * factor, minimumZoomScale), maximumZoomScale)
         guard target >= zoomSnapThreshold else {
@@ -460,6 +490,63 @@ extension Notification.Name {
     static let viewerZoomCommand = Notification.Name("ViewerZoomCommand")
 }
 
+@MainActor
+private final class ScrollWheelMonitor {
+
+    weak var window: NSWindow?
+    private var monitor: Any?
+
+    func start(_ handler: @escaping @MainActor (NSEvent) -> Bool) {
+        stop()
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            guard let window = self?.window, event.window === window else { return event }
+            return handler(event) ? nil : event
+        }
+    }
+
+    func stop() {
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+        }
+        monitor = nil
+    }
+}
+
+private struct ScrollWheelWindowReader: NSViewRepresentable {
+
+    let monitor: ScrollWheelMonitor
+
+    func makeNSView(context: Context) -> NSView {
+        WindowTrackingView(monitor: monitor)
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    final class WindowTrackingView: NSView {
+
+        let monitor: ScrollWheelMonitor
+
+        init(monitor: ScrollWheelMonitor) {
+            self.monitor = monitor
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            monitor.window = window
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            nil
+        }
+    }
+}
+
 private struct ZoomPanGesture: Gesture {
 
     var isEnabled: Bool
@@ -467,7 +554,7 @@ private struct ZoomPanGesture: Gesture {
     var onEnded: (CGSize) -> Void
 
     var body: some Gesture {
-        DragGesture(minimumDistance: isEnabled ? 1.0 : .greatestFiniteMagnitude)
+        DragGesture(minimumDistance: isEnabled ? 1.0 : .greatestFiniteMagnitude, coordinateSpace: .global)
             .onChanged { value in
                 onChanged(value.translation)
             }

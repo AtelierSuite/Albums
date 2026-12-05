@@ -151,20 +151,5 @@ struct PhotosAssetViewer: View {
                 await loadFullImage()
             }
         }
-#if os(macOS)
-        .focusable()
-        .onKeyPress(.leftArrow) {
-            withAnimation(.smooth.speed(2)) {
-                photosViewer.navigateToPrevious()
-            }
-            return .handled
-        }
-        .onKeyPress(.rightArrow) {
-            withAnimation(.smooth.speed(2)) {
-                photosViewer.navigateToNext()
-            }
-            return .handled
-        }
-#endif
     }
 }

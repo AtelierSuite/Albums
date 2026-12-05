@@ -122,7 +122,7 @@ struct MoveToLibrarySheet: View {
     }
 
     var libraryList: some View {
-        List {
+        Form {
             if otherLibraries.isEmpty {
                 Text("Move.NoOtherLibraries")
                     .foregroundStyle(.secondary)
@@ -146,6 +146,7 @@ struct MoveToLibrarySheet: View {
                 }
             }
         }
+        .formStyle(.grouped)
     }
 
     func picker(libraryID: String, parentAlbum: Album?) -> some View {

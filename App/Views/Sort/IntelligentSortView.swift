@@ -67,7 +67,7 @@ struct IntelligentSortView: View {
     }
 
     private var configContent: some View {
-        List {
+        Form {
             Section {
                 VStack(alignment: .leading, spacing: 8.0) {
                     Text("Sort.Strictness", tableName: "Photos")
@@ -89,6 +89,7 @@ struct IntelligentSortView: View {
                 Text("Sort.Explanation", tableName: "Photos")
             }
         }
+        .formStyle(.grouped)
     }
 
     private var runProgressContent: some View {

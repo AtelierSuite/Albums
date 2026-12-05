@@ -163,7 +163,7 @@ struct PhotosAssetsGridLayout: View {
 
     private func assetCell(for asset: PHAsset, maintainsAspectRatio: Bool) -> some View {
         Group {
-            if UIDevice.current.userInterfaceIdiom == .pad {
+            if UIDevice.current.userInterfaceIdiom == .pad || UIDevice.current.userInterfaceIdiom == .mac {
                 Button {
 #if os(macOS)
                     ViewerWindowController.open(.photo(selectedID: asset.localIdentifier,

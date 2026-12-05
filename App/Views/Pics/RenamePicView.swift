@@ -10,13 +10,14 @@ struct RenamePicView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            Form {
                 Section {
                     TextField(pic.name, text: $newPicName)
                         .textInputAutocapitalization(.words)
                         .focused($focusedField, equals: .newPicName)
                 }
             }
+            .formStyle(.grouped)
             .safeAreaInset(edge: .bottom) {
                 Button {
                     Task {
