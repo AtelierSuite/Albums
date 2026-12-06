@@ -8,7 +8,7 @@ struct LabsSettingsPane: View {
 
     var body: some View {
         SettingsForm {
-            LabeledContent(String(localized: "Labs", table: "More")) {
+            SettingsRow(String(localized: "Labs", table: "More")) {
                 VStack(alignment: .leading, spacing: 8.0) {
                     Button(String(localized: "Labs.FileExplorer", table: "More")) {
                         isFileExplorerPresented = true

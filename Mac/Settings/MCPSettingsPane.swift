@@ -9,7 +9,7 @@ struct MCPSettingsPane: View {
     var body: some View {
         @Bindable var mcpServer = mcpServer
         SettingsForm {
-            LabeledContent(MacText.string("Settings.MCP")) {
+            SettingsRow(MacText.string("Settings.MCP")) {
                 VStack(alignment: .leading, spacing: 6.0) {
                     Toggle(MacText.string("Settings.MCP.Enable"), isOn: $mcpServer.isEnabled)
                     Toggle(MacText.string("Settings.MCP.ReadOnly"), isOn: $mcpServer.isReadOnly)
@@ -18,12 +18,12 @@ struct MCPSettingsPane: View {
                 }
             }
             if mcpServer.isRunning {
-                LabeledContent(MacText.string("Settings.MCP.Endpoint")) {
+                SettingsRow(MacText.string("Settings.MCP.Endpoint")) {
                     Text(verbatim: mcpServer.endpointURLString)
                         .font(.system(.body, design: .monospaced))
                         .textSelection(.enabled)
                 }
-                LabeledContent(MacText.string("Settings.MCP.Configuration")) {
+                SettingsRow(MacText.string("Settings.MCP.Configuration")) {
                     HStack(spacing: 8.0) {
                         Button(copiedConfig ? MacText.string("Settings.MCP.Copied") : MacText.string("Settings.MCP.CopyConfig")) {
                             copyConfig()
@@ -35,7 +35,7 @@ struct MCPSettingsPane: View {
                 }
             }
             if let error = mcpServer.lastError {
-                LabeledContent("") {
+                SettingsRow("") {
                     Text(error)
                         .font(.callout)
                         .foregroundStyle(.red)
@@ -43,7 +43,7 @@ struct MCPSettingsPane: View {
                         .frame(maxWidth: 360.0, alignment: .leading)
                 }
             }
-            LabeledContent(MacText.string("Settings.MCP.ImportFolders")) {
+            SettingsRow(MacText.string("Settings.MCP.ImportFolders")) {
                 VStack(alignment: .leading, spacing: 8.0) {
                     if !mcpServer.authorizedFolders.isEmpty {
                         VStack(alignment: .leading, spacing: 4.0) {
@@ -61,6 +61,7 @@ struct MCPSettingsPane: View {
                                             .foregroundStyle(.secondary)
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityLabel(String(format: MacText.string("Settings.MCP.RemoveFolder"), folder.path))
                                 }
                             }
                         }

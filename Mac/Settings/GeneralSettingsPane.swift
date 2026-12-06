@@ -17,21 +17,21 @@ struct GeneralSettingsPane: View {
 
     var body: some View {
         SettingsForm {
-            LabeledContent(String(localized: "Security", table: "More")) {
+            SettingsRow(String(localized: "Security", table: "More")) {
                 VStack(alignment: .leading, spacing: 6.0) {
                     Toggle(String(localized: "AppLock", table: "More"), isOn: $isAppLockEnabled)
                         .disabled(!auth.canAuthenticate)
                     SettingsNote(text: String(localized: "AppLock.Description", table: "More"))
                 }
             }
-            LabeledContent(String(localized: "Viewer", table: "More")) {
+            SettingsRow(String(localized: "Viewer", table: "More")) {
                 VStack(alignment: .leading, spacing: 6.0) {
                     Toggle(String(localized: "Viewer.FitToScreen", table: "More"), isOn: $fitToScreen)
                     Toggle(String(localized: "Viewer.ShowResolution", table: "More"),
                            isOn: $showResolutionByDefault)
                 }
             }
-            LabeledContent(String(localized: "Viewer.BackgroundType", table: "More")) {
+            SettingsRow(String(localized: "Viewer.BackgroundType", table: "More")) {
                 Picker(String(localized: "Viewer.BackgroundType", table: "More"),
                        selection: $viewerBackgroundType) {
                     Text("Viewer.BackgroundType.Immersive", tableName: "More")
@@ -44,7 +44,7 @@ struct GeneralSettingsPane: View {
                 .labelsHidden()
                 .fixedSize()
             }
-            LabeledContent(String(localized: "Import", table: "More")) {
+            SettingsRow(String(localized: "Import", table: "More")) {
                 VStack(alignment: .leading, spacing: 6.0) {
                     Toggle(String(localized: "Import.ShowNotification", table: "More"),
                            isOn: $showImportNotification)

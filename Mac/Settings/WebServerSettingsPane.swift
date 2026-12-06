@@ -7,7 +7,7 @@ struct WebServerSettingsPane: View {
     var body: some View {
         @Bindable var webServer = webServer
         SettingsForm {
-            LabeledContent(String(localized: "WebServer.Header", table: "WebServer")) {
+            SettingsRow(String(localized: "WebServer.Header", table: "WebServer")) {
                 VStack(alignment: .leading, spacing: 6.0) {
                     Toggle(MacText.string("Settings.WebServer.Enable"), isOn: Binding(
                         get: { webServer.isRunning },
@@ -26,7 +26,7 @@ struct WebServerSettingsPane: View {
                 }
             }
             if webServer.isRunning, let ipAddress = webServer.localIPAddress {
-                LabeledContent(String(localized: "WebServer.Address", table: "WebServer")) {
+                SettingsRow(String(localized: "WebServer.Address", table: "WebServer")) {
                     Text(verbatim: "http://\(ipAddress):\(webServer.port)")
                         .font(.system(.body, design: .monospaced))
                         .textSelection(.enabled)

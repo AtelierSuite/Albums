@@ -8,7 +8,6 @@ struct SettingsForm<Content: View>: View {
         VStack(alignment: .leading, spacing: 18.0) {
             content()
         }
-        .labeledContentStyle(SettingsColumnStyle())
         .toggleStyle(.checkbox)
         .padding(.horizontal, 32.0)
         .padding(.vertical, 28.0)
@@ -17,14 +16,22 @@ struct SettingsForm<Content: View>: View {
     }
 }
 
-struct SettingsColumnStyle: LabeledContentStyle {
+struct SettingsRow<Content: View>: View {
 
-    func makeBody(configuration: Configuration) -> some View {
+    let label: String
+    @ViewBuilder let content: () -> Content
+
+    init(_ label: String, @ViewBuilder content: @escaping () -> Content) {
+        self.label = label
+        self.content = content
+    }
+
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10.0) {
-            configuration.label
+            Text(label)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 160.0, alignment: .trailing)
-            configuration.content
+            content()
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }

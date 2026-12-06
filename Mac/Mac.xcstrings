@@ -1426,6 +1426,17 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "授權" } }
       }
     },
+    "Settings.MCP.RemoveFolder": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "%@ entfernen" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Remove %@" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%@を削除" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "%@ 제거" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "移除 %@" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "移除 %@" } }
+      }
+    },
     "Settings.MCP.ImportFolders.Note": {
       "extractionState": "manual",
       "localizations": {
