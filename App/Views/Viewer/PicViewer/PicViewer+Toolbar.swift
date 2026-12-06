@@ -70,4 +70,31 @@ extension PicViewer {
             isConfirmingDeletePic = true
         }
     }
+
+    @ViewBuilder
+    var moreActions: some View {
+        if viewer.allowsPinning {
+            PinButton(isPinned: isDisplayedPicPinned) {
+                toggleDisplayedPicPin()
+            }
+        }
+        Button("Shared.Rename", systemImage: "pencil") {
+            renamePicText = displayedPicName
+            isRenamePicPresented = true
+        }
+        if canShowInAlbum {
+            Button("Shared.ShowInAlbum", systemImage: "rectangle.stack") {
+                showInAlbum()
+            }
+        }
+        infoButton
+    }
+
+    @ViewBuilder
+    var deleteConfirmationActions: some View {
+        Button("Shared.Delete", role: .destructive) {
+            deleteDisplayedPic()
+        }
+        Button("Shared.Cancel", role: .cancel) { }
+    }
 }
