@@ -405,6 +405,8 @@ struct MCPToolHandler: Sendable {
             "skipped_duplicate_count": summary.skippedDuplicateCount,
             "skipped_unsupported_count": summary.skippedUnsupportedCount,
             "created_album_count": summary.createdAlbumCount,
+            "failed_count": summary.failures.count,
+            "failures": Array(summary.failures.prefix(50)),
             "pic_ids": summary.importedPicIDs
         ])
     }
@@ -634,6 +636,7 @@ struct MCPToolHandler: Sendable {
         var skippedUnsupportedCount = 0
         var createdAlbumCount = 0
         var importedPicIDs: [String] = []
+        var failures: [[String: String]] = []
         var touchedAlbumIDs: Set<String> = []
     }
 
@@ -742,6 +745,7 @@ struct MCPToolHandler: Sendable {
                 summary.skippedUnsupportedCount += child.skippedUnsupportedCount
                 summary.createdAlbumCount += child.createdAlbumCount
                 summary.importedPicIDs.append(contentsOf: child.importedPicIDs)
+                summary.failures.append(contentsOf: child.failures)
                 summary.touchedAlbumIDs.formUnion(child.touchedAlbumIDs)
             } else {
                 let utType = UTType(filenameExtension: entry.pathExtension)
@@ -767,7 +771,7 @@ struct MCPToolHandler: Sendable {
                         summary.skippedDuplicateCount += 1
                     }
                 } catch {
-                    summary.skippedUnsupportedCount += 1
+                    summary.failures.append(["path": entry.path, "error": error.localizedDescription])
                 }
             }
         }
