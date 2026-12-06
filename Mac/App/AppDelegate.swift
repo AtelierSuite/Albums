@@ -162,6 +162,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case #selector(newAlbum(_:)), #selector(importFiles(_:)), #selector(importPhotos(_:)),
              #selector(importVideos(_:)), #selector(browseAlbums(_:)), #selector(selectFolder(_:)):
             return isUnlocked && isAlbumWindowKey && MacMenuState.shared.album != nil
+        case #selector(showSettings(_:)):
+            return isUnlocked
         default:
             return true
         }
