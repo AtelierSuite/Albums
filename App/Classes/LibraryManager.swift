@@ -152,6 +152,7 @@ class LibraryManager: ObservableObject {
         PColorActor.switchLibrary(to: libraryID)
         FeaturePrintActor.switchLibrary(to: libraryID)
         AlbumModelActor.switchLibrary(to: libraryID)
+        AlbumHierarchyCache.shared.reload()
     }
 
     func displayName(for library: PicLibrary) -> String {
