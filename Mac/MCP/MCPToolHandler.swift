@@ -710,12 +710,18 @@ struct MCPToolHandler: Sendable {
                 let nextAlbumID: String?
                 let nextAlbumName: String?
                 if createSubalbums {
-                    let created = await dataActor.createAlbum(entry.lastPathComponent, parentAlbumID: destinationAlbumID)
-                    nextAlbumID = created.id
-                    nextAlbumName = created.name
-                    summary.createdAlbumCount += 1
-                    summary.touchedAlbumIDs.insert(created.id)
-                    if let destinationAlbumID { summary.touchedAlbumIDs.insert(destinationAlbumID) }
+                    let folderName = entry.lastPathComponent
+                    if let existing = try await childAlbum(named: folderName, in: destinationAlbumID, dataActor: dataActor) {
+                        nextAlbumID = existing.id
+                        nextAlbumName = existing.name
+                    } else {
+                        let created = await dataActor.createAlbum(folderName, parentAlbumID: destinationAlbumID)
+                        nextAlbumID = created.id
+                        nextAlbumName = created.name
+                        summary.createdAlbumCount += 1
+                        summary.touchedAlbumIDs.insert(created.id)
+                        if let destinationAlbumID { summary.touchedAlbumIDs.insert(destinationAlbumID) }
+                    }
                 } else {
                     nextAlbumID = destinationAlbumID
                     nextAlbumName = destinationAlbumName
@@ -765,6 +771,18 @@ struct MCPToolHandler: Sendable {
             }
         }
         return summary
+    }
+
+    private func childAlbum(named name: String, in parentAlbumID: String?, dataActor: DataActor) async throws -> Album? {
+        let parent: Album?
+        if let parentAlbumID {
+            guard let found = await dataActor.album(for: parentAlbumID) else { return nil }
+            parent = found
+        } else {
+            parent = nil
+        }
+        let children = try await dataActor.albumsWithCounts(in: parent, sortedBy: .nameAscending)
+        return children.first { $0.name == name }
     }
 
     private func validateAlbum(_ albumID: String?, in dataActor: DataActor) async throws -> String? {
