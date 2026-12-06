@@ -11,8 +11,13 @@ struct ViewerWindowContent: View {
 
     let value: ViewerWindowValue
     var onDisplayedIDChange: ((String) -> Void)?
+    var onEmpty: (() -> Void)?
 
+    #if os(macOS)
+    @State private var viewer = ViewerManager()
+    #else
     @State private var viewer = ViewerManager(allowsShowInAlbum: false)
+    #endif
     @State private var photosViewer = PhotosViewerManager()
     @State private var hasLoaded: Bool = false
 
@@ -51,11 +56,15 @@ struct ViewerWindowContent: View {
         .onChange(of: viewer.displayedPicID) { _, id in
             if !id.isEmpty {
                 onDisplayedIDChange?(id)
+            } else if hasLoaded {
+                onEmpty?()
             }
         }
         .onChange(of: photosViewer.displayedAsset?.localIdentifier) { _, id in
             if let id {
                 onDisplayedIDChange?(id)
+            } else if hasLoaded {
+                onEmpty?()
             }
         }
     }
@@ -66,12 +75,17 @@ struct ViewerWindowContent: View {
         switch value {
         case let .pic(selectedID, siblingIDs):
             guard let pics = try? await DataActor.shared.pics(withIDs: siblingIDs),
-                  let selected = pics.first(where: { $0.id == selectedID }) ?? pics.first else { return }
+                  let selected = pics.first(where: { $0.id == selectedID }) ?? pics.first else {
+                onEmpty?()
+                return
+            }
             viewer.setDisplay(selected, in: pics) { }
         case let .photo(selectedID, siblingIDs):
             let assets = Self.fetchAssets(withLocalIdentifiers: siblingIDs)
-            guard let selected = assets.first(where: { $0.localIdentifier == selectedID }) ?? assets.first
-            else { return }
+            guard let selected = assets.first(where: { $0.localIdentifier == selectedID }) ?? assets.first else {
+                onEmpty?()
+                return
+            }
             photosViewer.setDisplay(selected, in: assets)
         }
     }

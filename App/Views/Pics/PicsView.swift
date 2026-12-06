@@ -3,8 +3,8 @@ import SwiftUI
 
 struct PicsView: View {
 
-    @Environment(\.scenePhase) var scenePhase
     @EnvironmentObject var navigation: NavigationManager
+    @EnvironmentObject var libraryManager: LibraryManager
     @Environment(ViewerManager.self) var viewer
 
     @AppStorage(picViewStyleKey,
@@ -14,6 +14,7 @@ struct PicsView: View {
 
     @State var pics: [Pic] = []
     @State var picToRename: Pic?
+    @State private var movePayload: LibraryMovePayload?
     @State var viewerManager = ViewerManager()
 
     var body: some View {
@@ -40,8 +41,20 @@ struct PicsView: View {
                         return 0
                     } onRename: { pic in
                         picToRename = pic
-                    } moveMenu: { _ in
-                        // TODO: Move menu support in macOS Pics view
+                    } moveMenu: { pic in
+                        PicMoveMenu(
+                            title: "Shared.MoveTo",
+                            systemImage: "tray.and.arrow.down",
+                            pics: [pic],
+                            containingAlbum: pic.containingAlbumID.flatMap {
+                                AlbumHierarchyCache.shared.album(for: $0)
+                            },
+                            totalAlbumCount: 0
+                        ) {
+                            refreshPics()
+                        } onOtherLibraries: {
+                            movePayload = .pics([pic])
+                        }
                     }
                 }
                 .toolbar {
@@ -59,10 +72,8 @@ struct PicsView: View {
             .onAppear {
                 refreshPics()
             }
-            .onChange(of: scenePhase) { _, newValue in
-                if newValue == .active {
-                    refreshPics()
-                }
+            .onAppActivation {
+                refreshPics()
             }
             .onChange(of: navigation.dataVersion) { _, _ in
                 refreshPics()
@@ -71,6 +82,12 @@ struct PicsView: View {
                 refreshPics()
             } content: { pic in
                 RenamePicView(pic: pic)
+            }
+            .sheet(item: $movePayload) { payload in
+                MoveToLibrarySheet(payload: payload, sourceID: DataActor.shared.collectionID) {
+                    refreshPics()
+                }
+                .environmentObject(libraryManager)
             }
         }
     }

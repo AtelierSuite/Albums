@@ -21,9 +21,10 @@ struct LibrariesSidebarSection: View {
 
     var body: some View {
         Section(isExpanded: $isExpanded) {
-            ForEach(libraryManager.libraries) { library in
+            ForEach(groupedLibraries) { library in
                 row(title: libraryManager.displayName(for: library),
                     systemImage: "square.stack.3d.up",
+                    isSynced: library.syncEnabled,
                     isActive: library.id == libraryManager.currentLibrary.id && !isPhotosModeEnabled) {
                     guard library.id != libraryManager.currentLibrary.id || isPhotosModeEnabled else { return }
                     isPhotosModeEnabled = false
@@ -91,11 +92,21 @@ struct LibrariesSidebarSection: View {
         }
     }
 
-    private func row(title: String, systemImage: String, isActive: Bool,
+    private var groupedLibraries: [PicLibrary] {
+        libraryManager.libraries.filter { !$0.syncEnabled } + libraryManager.libraries.filter(\.syncEnabled)
+    }
+
+    private func row(title: String, systemImage: String, isSynced: Bool = false, isActive: Bool,
                      action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
                 Label(title, systemImage: systemImage)
+                if isSynced {
+                    Image(systemName: "icloud")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(Text("Sync.Title", tableName: "More"))
+                }
                 Spacer(minLength: 0.0)
                 if isActive {
                     Image(systemName: "checkmark")

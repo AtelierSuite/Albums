@@ -41,6 +41,8 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
         let content = ViewerWindowContent(value: value) { [weak self] id in
             self?.displayedIDChanged(to: id)
+        } onEmpty: { [weak self] in
+            self?.close()
         }
         let hostingController = NSHostingController(rootView: content.appLockCover().environment(model))
         hostingController.sceneBridgingOptions = [.toolbars]

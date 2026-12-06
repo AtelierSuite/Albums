@@ -1,6 +1,8 @@
 import AppKit
+import CoreSpotlight
 import Engine
 import UserNotifications
+import WidgetKit
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
@@ -33,6 +35,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         Task { await SyncManager.shared.refresh() }
     }
 
+    func applicationDidResignActive(_ notification: Notification) {
+        WidgetCenter.shared.reloadTimelines(ofKind: "Photostand")
+        WidgetCenter.shared.reloadTimelines(ofKind: "PhotoGrid")
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag {
             showMainWindow()
@@ -51,6 +58,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func application(_ application: NSApplication, open urls: [URL]) {
         showMainWindow()
         model.openRequests.urls.append(contentsOf: urls)
+    }
+
+    func application(_ application: NSApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        guard userActivity.activityType == CSSearchableItemActionType,
+              let identifier = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+              let item = SpotlightItemID(identifier) else { return false }
+        showMainWindow()
+        Task {
+            if let destination = await spotlightDestination(for: item) {
+                IntentNavigator.shared.open(destination)
+            }
+        }
+        return true
+    }
+
+    private func spotlightDestination(for item: SpotlightItemID) async -> IntentNavigator.Destination? {
+        switch item.kind {
+        case .album:
+            return .album(id: item.itemID, libraryID: item.libraryID)
+        case .pic:
+            let pics = try? await DataActor.instance(for: item.libraryID).pics(withIDs: [item.itemID])
+            guard let pic = pics?.first else { return nil }
+            return .pic(id: pic.id, albumID: pic.containingAlbumID, libraryID: item.libraryID)
+        }
     }
 
     @objc func showMainWindow(_ sender: Any? = nil) {
@@ -130,6 +162,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case #selector(newAlbum(_:)), #selector(importFiles(_:)), #selector(importPhotos(_:)),
              #selector(importVideos(_:)), #selector(browseAlbums(_:)), #selector(selectFolder(_:)):
             return isUnlocked && isAlbumWindowKey && MacMenuState.shared.album != nil
+        case #selector(showSettings(_:)):
+            return isUnlocked
         default:
             return true
         }

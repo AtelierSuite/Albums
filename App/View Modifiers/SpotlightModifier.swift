@@ -4,7 +4,6 @@ import SwiftUI
 
 struct SpotlightModifier: ViewModifier {
 
-    @Environment(\.scenePhase) var scenePhase
     @EnvironmentObject var navigation: NavigationManager
     @EnvironmentObject var libraryManager: LibraryManager
     @Environment(ViewerManager.self) var viewer
@@ -14,10 +13,8 @@ struct SpotlightModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: scenePhase) { _, newValue in
-                if newValue == .active {
-                    Task { await SpotlightIndexer.shared.scheduleReconcile() }
-                }
+            .onAppActivation {
+                Task { await SpotlightIndexer.shared.scheduleReconcile() }
             }
             .onChange(of: isAppLockEnabled) { _, _ in
                 Task { await SpotlightIndexer.shared.scheduleReconcile(after: .zero) }
@@ -30,11 +27,13 @@ struct SpotlightModifier: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: .syncDidApplyRemoteChanges)) { _ in
                 Task { await SpotlightIndexer.shared.scheduleReconcile() }
             }
+            #if !os(macOS)
             .onContinueUserActivity(CSSearchableItemActionType) { activity in
                 guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
                       let item = SpotlightItemID(identifier) else { return }
                 Task { await open(item) }
             }
+            #endif
     }
 
     private func open(_ item: SpotlightItemID) async {

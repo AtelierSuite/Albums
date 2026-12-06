@@ -7,7 +7,6 @@ import UniformTypeIdentifiers
 struct AlbumView: View {
 
     @Environment(\.colorScheme) var colorScheme
-    @Environment(\.scenePhase) var scenePhase
     @EnvironmentObject var navigation: NavigationManager
     @EnvironmentObject var libraryManager: LibraryManager
     @Environment(ViewerManager.self) var viewer
@@ -294,14 +293,12 @@ struct AlbumView: View {
                 guard hasCompletedInitialLoad else { return }
                 savePreference()
             }
-            .onChange(of: scenePhase) { _, newValue in
-                if newValue == .active {
-                    let now = Date.now
-                    guard now.timeIntervalSince(lastRefreshTime) > 5.0 else { return }
-                    lastRefreshTime = now
-                    Task.detached(priority: .userInitiated) {
-                        await refreshData()
-                    }
+            .onAppActivation {
+                let now = Date.now
+                guard now.timeIntervalSince(lastRefreshTime) > 5.0 else { return }
+                lastRefreshTime = now
+                Task.detached(priority: .userInitiated) {
+                    await refreshData()
                 }
             }
 #if DEBUG

@@ -381,8 +381,15 @@ extension PicViewer {
 
         let picToRestore = viewer.displayedPic
         let picsToRestore = viewer.allPics
-        let indexToRestore = viewer.currentIndex
 
+        #if os(macOS)
+        pipManager.start(with: image) {
+            if let pic = picToRestore {
+                ViewerWindowController.open(.pic(selectedID: pic.id, siblingIDs: picsToRestore.map(\.id)))
+            }
+        }
+        #else
+        let indexToRestore = viewer.currentIndex
         pipManager.start(with: image) { [viewer] in
             if let pic = picToRestore {
                 viewer.allPics = picsToRestore
@@ -390,13 +397,18 @@ extension PicViewer {
                 viewer.setDisplay(pic) {}
             }
         }
+        #endif
     }
 
     func showInAlbum() {
         guard let pic = viewer.displayedPic else { return }
         let albumID = pic.containingAlbumID
         let libraryID = libraryManager.currentLibrary.id
+        #if os(macOS)
+        (NSApp.delegate as? AppDelegate)?.showMainWindow()
+        #else
         viewer.origin = .album(id: albumID)
+        #endif
         Task {
             await navigation.showInAlbum(picID: pic.id, albumID: albumID, libraryID: libraryID)
         }
