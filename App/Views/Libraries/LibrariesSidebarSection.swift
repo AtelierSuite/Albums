@@ -57,6 +57,7 @@ struct LibrariesSidebarSection: View {
                 .help(String(localized: "Libraries.New", table: "Libraries"))
                 .accessibilityLabel(Text("Libraries.New", tableName: "Libraries"))
             }
+            .padding(.trailing, 14.0)
         }
     }
 
