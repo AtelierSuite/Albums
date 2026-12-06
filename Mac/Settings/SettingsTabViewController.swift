@@ -8,6 +8,13 @@ final class SettingsTabViewController: NSTabViewController {
         resize(window, toFit: pane, animated: window.isVisible)
     }
 
+    override func preferredContentSizeDidChange(for viewController: NSViewController) {
+        guard let window = view.window,
+              tabViewItems.indices.contains(selectedTabViewItemIndex),
+              tabViewItems[selectedTabViewItemIndex].viewController === viewController else { return }
+        resize(window, toFit: viewController, animated: window.isVisible)
+    }
+
     func resize(_ window: NSWindow, toFit pane: NSViewController, animated: Bool) {
         let size = pane.view.fittingSize
         guard size.width > 0, size.height > 0 else { return }

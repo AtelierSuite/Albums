@@ -26,7 +26,7 @@ final class SettingsWindowController: NSWindowController {
         })
         for pane in panes {
             let hostingController = NSHostingController(rootView: AnyView(pane.content.appLockCover().environment(model)))
-            hostingController.sizingOptions = .intrinsicContentSize
+            hostingController.sizingOptions = [.intrinsicContentSize, .preferredContentSize]
             hostingController.title = pane.title
             let item = NSTabViewItem(viewController: hostingController)
             item.label = pane.title
