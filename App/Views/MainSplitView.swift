@@ -301,6 +301,7 @@ struct MainSplitView: View {
                             .macBackButton()
                         }
                 }
+                .macSwipeBackContainer()
             default: Color.clear
             }
         }

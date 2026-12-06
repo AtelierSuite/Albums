@@ -9,4 +9,13 @@ extension View {
         self
         #endif
     }
+
+    @ViewBuilder
+    func macSwipeBackContainer() -> some View {
+        #if os(macOS)
+        modifier(SwipeBackContainerModifier())
+        #else
+        self
+        #endif
+    }
 }
