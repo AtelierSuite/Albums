@@ -4,12 +4,14 @@ import SwiftUI
 struct AlbumsView: View {
 
     @EnvironmentObject var navigation: NavigationManager
+    @EnvironmentObject var libraryManager: LibraryManager
     @Environment(ViewerManager.self) var viewer
 
     @Namespace var namespace
 
     @State var albums: [Album] = []
     @State private var lastDataVersion: Int = -1
+    @State private var movePayload: LibraryMovePayload?
     @AppStorage(wrappedValue: AlbumViewStyle.mosaicGrid, "AlbumViewStyle",
                 store: UserDefaults(suiteName: "group.com.tsubuzaki.IllustMate")) var style: AlbumViewStyle
 
@@ -23,8 +25,12 @@ struct AlbumsView: View {
                                   isKeptOffline: { OfflineAlbums.contains($0.id) },
                                   onToggleOffline: {
                                       OfflineAlbums.toggle($0.id, in: DataActor.shared.collectionID)
-                                  }) { _ in
-                        // TODO: Move menu support in macOS Albums view
+                                  }) { album in
+                        AlbumMoveMenu(album: album, totalAlbumCount: albums.count) {
+                            refreshAlbumsIfNeeded(force: true)
+                        } onOtherLibraries: {
+                            movePayload = .album(album)
+                        }
                     }
                 }
                 .navigationDestination(for: ViewPath.self) { viewPath in
@@ -71,11 +77,17 @@ struct AlbumsView: View {
         .onChange(of: navigation.dataVersion) { _, _ in
             refreshAlbumsIfNeeded()
         }
+        .sheet(item: $movePayload) { payload in
+            MoveToLibrarySheet(payload: payload, sourceID: DataActor.shared.collectionID) {
+                refreshAlbumsIfNeeded(force: true)
+            }
+            .environmentObject(libraryManager)
+        }
     }
 
-    func refreshAlbumsIfNeeded() {
+    func refreshAlbumsIfNeeded(force: Bool = false) {
         let currentVersion = navigation.dataVersion
-        guard currentVersion != lastDataVersion || albums.isEmpty else { return }
+        guard force || currentVersion != lastDataVersion || albums.isEmpty else { return }
         lastDataVersion = currentVersion
         Task.detached(priority: .userInitiated) {
             do {
