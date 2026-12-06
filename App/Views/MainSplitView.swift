@@ -20,7 +20,9 @@ struct MainSplitView: View {
     @State var photosItems: [PHCollectionItem] = []
     @State var selectedView: ViewPath? = .collection
     @State var isSettingsPresented: Bool = false
+#if !os(macOS)
     @State var isLibraryManagerPresented: Bool = false
+#endif
 
 
     var body: some View {
@@ -73,6 +75,22 @@ struct MainSplitView: View {
                 }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .dataActorDidMutateLocally)) { _ in
+            guard !isPhotosModeEnabled else { return }
+            Task {
+                do {
+                    let updated = try await DataActor.shared.albumsWithCounts(in: nil, sortedBy: .nameAscending)
+                    albums = updated
+                    if case .album(let current) = selectedView,
+                       let match = updated.first(where: { $0.id == current.id }) {
+                        selectedView = .album(album: match)
+                    }
+                    await AlbumCoverCache.shared.loadCovers(for: updated)
+                } catch {
+                    debugPrint(error.localizedDescription)
+                }
+            }
+        }
         .onChange(of: navigation.picRevealRequest) { _, request in
             if request != nil {
                 selectedView = .collection
@@ -82,6 +100,7 @@ struct MainSplitView: View {
             SettingsView()
                 .macSheetSizing()
         }
+#if !os(macOS)
         .sheet(isPresented: $isLibraryManagerPresented) {
             LibraryManagerSheet()
                 .environmentObject(libraryManager)
@@ -90,6 +109,7 @@ struct MainSplitView: View {
                 .environment(imageMigration)
                 .macSheetSizing()
         }
+#endif
     }
 
     @ViewBuilder var splitView: some View {
@@ -138,7 +158,7 @@ struct MainSplitView: View {
     var sidebar: some View {
         List(selection: $selectedView) {
 #if os(macOS)
-                LibrariesSidebarSection(isLibraryManagerPresented: $isLibraryManagerPresented)
+                LibrariesSidebarSection()
 #else
                 Section {
                     LibrarySwitcherMenu(
@@ -213,11 +233,19 @@ struct MainSplitView: View {
                     Section {
                         ForEach(albums) { album in
                             NavigationLink(value: ViewPath.album(album: album)) {
+#if os(macOS)
+                                HStack(spacing: 6.0) {
+                                    SidebarAlbumIcon(album: album)
+                                    Text(album.name)
+                                        .lineLimit(1)
+                                }
+#else
                                 Label {
                                     Text(album.name)
                                 } icon: {
                                     SidebarAlbumIcon(album: album)
                                 }
+#endif
                             }
                         }
                     } header: {
@@ -283,36 +311,53 @@ struct SidebarAlbumIcon: View {
     var album: Album
 
     @State private var coverImage: Image?
+    @State private var loadedToken: AlbumCoverCache.InvalidationToken?
+
+#if os(macOS)
+    private let iconSize: CGFloat = 18.0
+    private let cornerRadius: CGFloat = 4.0
+#else
+    private let iconSize: CGFloat = 32.0
+    private let cornerRadius: CGFloat = 7.0
+#endif
 
     var body: some View {
-        Group {
-            if let coverImage {
-                coverImage
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-            } else {
-                Image(platformImage: PlatformImage(named: "Album.Generic")!)
-                    .resizable()
+        Color.clear
+            .frame(width: iconSize, height: iconSize)
+            .overlay {
+                if let coverImage {
+                    coverImage
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Image(platformImage: PlatformImage(named: "Album.Generic")!)
+                        .resizable()
+                        .scaledToFill()
+                }
             }
-        }
-#if os(macOS)
-        .frame(width: 18.0, height: 18.0)
-        .clipShape(.rect(cornerRadius: 4.0))
-#else
-        .frame(width: 32.0, height: 32.0)
-        .clipShape(.rect(cornerRadius: 7.0))
-#endif
-        .onAppear {
-            loadFromCache()
-        }
-        .onChange(of: AlbumCoverCache.shared.version) {
-            loadFromCache()
-        }
+            .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
+            .onAppear {
+                loadFromCache()
+            }
+            .onChange(of: album.id) {
+                coverImage = nil
+                loadedToken = nil
+                loadFromCache()
+            }
+            .onChange(of: AlbumCoverCache.shared.version) {
+                guard !loadFromCache(), let loadedToken,
+                      loadedToken != AlbumCoverCache.shared.invalidationToken(forAlbumID: album.id) else { return }
+                Task {
+                    await AlbumCoverCache.shared.loadCover(for: album)
+                }
+            }
     }
 
-    private func loadFromCache() {
-        if let cached = AlbumCoverCache.shared.images(forAlbumID: album.id) {
-            coverImage = cached.primary
-        }
+    @discardableResult
+    private func loadFromCache() -> Bool {
+        guard let cached = AlbumCoverCache.shared.images(forAlbumID: album.id) else { return false }
+        coverImage = cached.primary
+        loadedToken = AlbumCoverCache.shared.invalidationToken(forAlbumID: album.id)
+        return true
     }
 }

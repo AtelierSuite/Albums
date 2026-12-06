@@ -50,6 +50,11 @@ struct EditLibrarySheet: View {
                                 libraryManager.switchLibrary(to: library)
                                 navigation.signalDataDeleted()
                             }
+                            if let dismissAll {
+                                dismissAll()
+                            } else {
+                                dismiss()
+                            }
                         }
                     }
                 }
