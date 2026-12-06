@@ -1,4 +1,5 @@
 import AppKit
+import CoreSpotlight
 import Engine
 import UserNotifications
 
@@ -51,6 +52,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func application(_ application: NSApplication, open urls: [URL]) {
         showMainWindow()
         model.openRequests.urls.append(contentsOf: urls)
+    }
+
+    func application(_ application: NSApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        guard userActivity.activityType == CSSearchableItemActionType,
+              let identifier = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+              let item = SpotlightItemID(identifier) else { return false }
+        showMainWindow()
+        Task {
+            if let destination = await spotlightDestination(for: item) {
+                IntentNavigator.shared.open(destination)
+            }
+        }
+        return true
+    }
+
+    private func spotlightDestination(for item: SpotlightItemID) async -> IntentNavigator.Destination? {
+        switch item.kind {
+        case .album:
+            return .album(id: item.itemID, libraryID: item.libraryID)
+        case .pic:
+            let pics = try? await DataActor.instance(for: item.libraryID).pics(withIDs: [item.itemID])
+            guard let pic = pics?.first else { return nil }
+            return .pic(id: pic.id, albumID: pic.containingAlbumID, libraryID: item.libraryID)
+        }
     }
 
     @objc func showMainWindow(_ sender: Any? = nil) {

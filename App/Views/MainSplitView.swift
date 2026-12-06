@@ -96,6 +96,13 @@ struct MainSplitView: View {
                 selectedView = .collection
             }
         }
+#if os(macOS)
+        .onChange(of: navigation.collectionTabPath) { _, path in
+            if !path.isEmpty, selectedView != .collection {
+                selectedView = .collection
+            }
+        }
+#endif
         .sheet(isPresented: $isSettingsPresented) {
             SettingsView()
                 .macSheetSizing()
