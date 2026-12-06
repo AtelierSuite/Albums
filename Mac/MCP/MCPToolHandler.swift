@@ -867,7 +867,7 @@ struct MCPToolHandler: Sendable {
         var dict: [String: Any] = [
             "id": album.id,
             "name": album.name,
-            "has_cover": album.hasCoverPhoto,
+            "has_custom_cover": album.hasCoverPhoto,
             "album_count": album.albumCount(),
             "pic_count": album.picCount(),
             "date_created": ISO8601DateFormatter().string(from: album.dateCreated)
