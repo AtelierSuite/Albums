@@ -88,6 +88,7 @@ struct EditLibrarySheet: View {
                                 if isForceSyncing {
                                     Spacer()
                                     ProgressView()
+                                        .macSpinnerSize()
                                 }
                             }
                         }

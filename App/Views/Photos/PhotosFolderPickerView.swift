@@ -39,6 +39,7 @@ struct PhotosFolderPickerView: View {
                 }
             } else {
                 ProgressView()
+                    .macSpinnerSize()
                     .frame(maxWidth: .infinity)
             }
         }

@@ -31,6 +31,7 @@ struct ViewerWindowContent: View {
                             .id(pic.id)
                     } else {
                         ProgressView()
+                            .macSpinnerSize()
                     }
                 case .photo:
                     if let asset = photosViewer.displayedAsset {
@@ -38,6 +39,7 @@ struct ViewerWindowContent: View {
                             .id(asset.localIdentifier)
                     } else {
                         ProgressView()
+                            .macSpinnerSize()
                     }
                 }
             }

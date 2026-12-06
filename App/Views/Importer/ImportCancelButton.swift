@@ -11,6 +11,7 @@ struct ImportCancelButton: View {
             if importManager.isStopping {
                 HStack(spacing: 8.0) {
                     ProgressView()
+                        .macSpinnerSize()
                     Text("Import.Cancelling", tableName: "Import")
                         .foregroundStyle(.secondary)
                 }

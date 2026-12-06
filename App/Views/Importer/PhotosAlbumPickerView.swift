@@ -24,6 +24,7 @@ struct PhotosAlbumPickerView: View {
                     deniedView
                 default:
                     ProgressView()
+                        .macSpinnerSize()
                         .task {
                             await requestAuthorization()
                         }

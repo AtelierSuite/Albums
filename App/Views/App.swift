@@ -193,6 +193,7 @@ struct IllustMateApp: App {
                     .macSheetSizing()
             } else {
                 ProgressView()
+                    .macSpinnerSize()
             }
         }
         .sheet(isPresented: $isShowingInternals) {

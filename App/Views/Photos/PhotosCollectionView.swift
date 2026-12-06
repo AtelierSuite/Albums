@@ -56,6 +56,7 @@ struct PhotosCollectionView: View {
                 photosAccessDeniedView
             default:
                 ProgressView()
+                    .macSpinnerSize()
                     .task {
                         await photosManager.requestAuthorization()
                     }

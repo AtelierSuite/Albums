@@ -39,6 +39,7 @@ struct ImageMigrationView: View {
                         .monospacedDigit()
                 } else {
                     ProgressView()
+                        .macSpinnerSize()
                         .progressViewStyle(.circular)
                         .tint(.accent)
                 }

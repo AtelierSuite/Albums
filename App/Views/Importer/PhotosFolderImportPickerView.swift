@@ -48,6 +48,7 @@ struct PhotosFolderImportPickerView: View {
                     deniedView
                 default:
                     ProgressView()
+                        .macSpinnerSize()
                         .task {
                             await requestAuthorization()
                         }

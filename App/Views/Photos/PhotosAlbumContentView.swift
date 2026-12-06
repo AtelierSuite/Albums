@@ -31,6 +31,7 @@ struct PhotosAlbumContentView: View {
 
                 if !hasFetched {
                     ProgressView()
+                        .macSpinnerSize()
                         .frame(maxWidth: .infinity)
                         .padding(20.0)
                 } else if let fetchResult, fetchResult.count > 0 {
