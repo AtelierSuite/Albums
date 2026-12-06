@@ -63,8 +63,23 @@ enum Drop: Transferable {
 
     @MainActor
     private static func loadDrop(from provider: NSItemProvider) async -> Drop? {
+        if provider.hasItemConformingToTypeIdentifier(UTType.album.identifier),
+           let album = await loadTransferable(AlbumTransferable.self, from: provider) {
+            return .album(album)
+        }
+        if provider.hasItemConformingToTypeIdentifier(UTType.picture.identifier),
+           let pic = await loadTransferable(PicTransferable.self, from: provider) {
+            return .pic(pic)
+        }
+        return await loadTransferable(Drop.self, from: provider)
+    }
+
+    @MainActor
+    private static func loadTransferable<T: Transferable & Sendable>(
+        _ type: T.Type, from provider: NSItemProvider
+    ) async -> T? {
         await withCheckedContinuation { continuation in
-            _ = provider.loadTransferable(type: Drop.self) { result in
+            _ = provider.loadTransferable(type: type) { result in
                 continuation.resume(returning: try? result.get())
             }
         }
