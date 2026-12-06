@@ -97,10 +97,10 @@ final class MCPServerManager {
 
     func startIfEnabled() {
         guard isEnabled else { return }
-        start()
+        start(alertIfNotNotified: true)
     }
 
-    func start() {
+    func start(alertIfNotNotified: Bool = false) {
         guard bridge == nil else { return }
         lastError = nil
         generation += 1
@@ -154,7 +154,10 @@ final class MCPServerManager {
                     case .ready:
                         self.isRunning = true
                         self.lastError = nil
-                        await MCPNotifications.sendServerStarted(port: currentPort)
+                        let notified = await MCPNotifications.sendServerStarted(port: currentPort)
+                        if !notified, alertIfNotNotified, self.generation == currentGeneration {
+                            MCPNotifications.showRunningAlert(port: currentPort)
+                        }
                     case .failed(let error):
                         self.lastError = error.localizedDescription
                         self.stop()
