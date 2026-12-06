@@ -1,4 +1,5 @@
 import Foundation
+import WidgetKit
 
 @MainActor
 final class BackgroundSyncScheduler {
@@ -13,6 +14,8 @@ final class BackgroundSyncScheduler {
         scheduler.schedule { completion in
             Task { @MainActor in
                 await SyncManager.shared.backgroundSync()
+                WidgetCenter.shared.reloadTimelines(ofKind: "Photostand")
+                WidgetCenter.shared.reloadTimelines(ofKind: "PhotoGrid")
                 completion(.finished)
             }
         }

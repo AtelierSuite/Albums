@@ -2,6 +2,7 @@ import AppKit
 import CoreSpotlight
 import Engine
 import UserNotifications
+import WidgetKit
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
@@ -32,6 +33,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     func applicationDidBecomeActive(_ notification: Notification) {
         Task { await SyncManager.shared.refresh() }
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        WidgetCenter.shared.reloadTimelines(ofKind: "Photostand")
+        WidgetCenter.shared.reloadTimelines(ofKind: "PhotoGrid")
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
