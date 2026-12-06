@@ -3,7 +3,6 @@ import SwiftUI
 
 struct PicsView: View {
 
-    @Environment(\.scenePhase) var scenePhase
     @EnvironmentObject var navigation: NavigationManager
     @Environment(ViewerManager.self) var viewer
 
@@ -59,10 +58,8 @@ struct PicsView: View {
             .onAppear {
                 refreshPics()
             }
-            .onChange(of: scenePhase) { _, newValue in
-                if newValue == .active {
-                    refreshPics()
-                }
+            .onAppActivation {
+                refreshPics()
             }
             .onChange(of: navigation.dataVersion) { _, _ in
                 refreshPics()

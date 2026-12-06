@@ -3,7 +3,6 @@ import SwiftUI
 
 struct AlbumsView: View {
 
-    @Environment(\.scenePhase) var scenePhase
     @EnvironmentObject var navigation: NavigationManager
     @Environment(ViewerManager.self) var viewer
 
@@ -66,10 +65,8 @@ struct AlbumsView: View {
         .onAppear {
             refreshAlbumsIfNeeded()
         }
-        .onChange(of: scenePhase) { _, newValue in
-            if newValue == .active {
-                refreshAlbumsIfNeeded()
-            }
+        .onAppActivation {
+            refreshAlbumsIfNeeded()
         }
         .onChange(of: navigation.dataVersion) { _, _ in
             refreshAlbumsIfNeeded()
