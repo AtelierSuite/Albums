@@ -21,6 +21,7 @@ struct LibraryCoverPickerView: View {
             Group {
                 if !isLoaded {
                     ProgressView()
+                        .macSpinnerSize()
                 } else if pics.isEmpty {
                     ContentUnavailableView(
                         String(localized: "Albums.Empty", table: "Albums"),

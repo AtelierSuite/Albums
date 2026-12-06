@@ -141,6 +141,7 @@ extension AlbumView {
                 }
             } else if !hasFetchedPicCount {
                 ProgressView()
+                    .macSpinnerSize()
                     .frame(maxWidth: .infinity)
                     .padding(20.0)
             } else if picCount == 0 && !hideSectionHeaders {

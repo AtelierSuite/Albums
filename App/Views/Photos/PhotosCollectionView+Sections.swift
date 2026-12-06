@@ -94,6 +94,7 @@ extension PhotosCollectionView {
             if !hasFetchedRootAssets {
                 PhotosPicsSectionHeader(count: 0)
                 ProgressView()
+                    .macSpinnerSize()
                     .frame(maxWidth: .infinity)
                     .padding(20.0)
             } else if !rootAssets.isEmpty {

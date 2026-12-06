@@ -88,6 +88,7 @@ struct StatusView: View {
                 } else {
                     VStack(alignment: .center, spacing: 16.0) {
                         ProgressView()
+                            .macSpinnerSize()
                             .progressViewStyle(.circular)
                         title.text
                             .bold()

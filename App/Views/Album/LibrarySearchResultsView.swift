@@ -55,6 +55,7 @@ struct LibrarySearchResultsView: View {
             }
         } else {
             ProgressView()
+                .macSpinnerSize()
                 .frame(maxWidth: .infinity)
                 .padding(20.0)
         }

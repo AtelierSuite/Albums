@@ -20,7 +20,11 @@ struct MainSplitView: View {
     @State var photosItems: [PHCollectionItem] = []
     @State var selectedView: ViewPath? = .collection
     @State var isSettingsPresented: Bool = false
-#if !os(macOS)
+#if os(macOS)
+    @State var isCreatingLibrary: Bool = false
+    @State var libraryToEdit: PicLibrary?
+    @State var isEditingPhotosLibrary: Bool = false
+#else
     @State var isLibraryManagerPresented: Bool = false
 #endif
 
@@ -165,7 +169,9 @@ struct MainSplitView: View {
     var sidebar: some View {
         List(selection: $selectedView) {
 #if os(macOS)
-                LibrariesSidebarSection()
+                LibrariesSidebarSection(isCreatingLibrary: $isCreatingLibrary,
+                                        libraryToEdit: $libraryToEdit,
+                                        isEditingPhotos: $isEditingPhotosLibrary)
 #else
                 Section {
                     LibrarySwitcherMenu(
@@ -261,6 +267,11 @@ struct MainSplitView: View {
                 }
             }
         .listStyle(.sidebar)
+#if os(macOS)
+        .modifier(LibrariesSidebarPresentations(isCreatingLibrary: $isCreatingLibrary,
+                                                libraryToEdit: $libraryToEdit,
+                                                isEditingPhotos: $isEditingPhotosLibrary))
+#endif
     }
 
     var content: some View {

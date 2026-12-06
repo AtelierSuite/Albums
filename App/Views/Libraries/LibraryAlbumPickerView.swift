@@ -42,6 +42,7 @@ struct LibraryAlbumPickerView: View {
                 }
             } else {
                 ProgressView()
+                    .macSpinnerSize()
                     .progressViewStyle(.circular)
                     .padding(20.0)
             }

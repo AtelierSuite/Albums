@@ -191,34 +191,29 @@ struct PicViewer: View {
                     copyButton
                 }
             }
+            #if os(macOS)
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                moreActions
+                deleteButton
+                    .confirmationDialog("Shared.DeleteConfirmation.Pic", isPresented: $isConfirmingDeletePic,
+                                        titleVisibility: .visible) {
+                        deleteConfirmationActions
+                    }
+            }
+            #else
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Shared.More", systemImage: "ellipsis") {
-                    if viewer.allowsPinning {
-                        PinButton(isPinned: isDisplayedPicPinned) {
-                            toggleDisplayedPicPin()
-                        }
-                    }
-                    Button("Shared.Rename", systemImage: "pencil") {
-                        renamePicText = displayedPicName
-                        isRenamePicPresented = true
-                    }
-                    if canShowInAlbum {
-                        Button("Shared.ShowInAlbum", systemImage: "rectangle.stack") {
-                            showInAlbum()
-                        }
-                    }
-                    infoButton
+                    moreActions
                     Divider()
                     deleteButton
                 }
                 .confirmationDialog("Shared.DeleteConfirmation.Pic", isPresented: $isConfirmingDeletePic,
                                     titleVisibility: .visible) {
-                    Button("Shared.Delete", role: .destructive) {
-                        deleteDisplayedPic()
-                    }
-                    Button("Shared.Cancel", role: .cancel) { }
+                    deleteConfirmationActions
                 }
             }
+            #endif
         }
         .toolbar(isLandscape ? .hidden : .automatic, for: .bottomBar)
         .modifier(PicInfoPresenter(isPresented: $isInfoPresented, aiContent: $displayedAIContent,

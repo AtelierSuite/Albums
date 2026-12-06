@@ -71,6 +71,7 @@ struct ContentCredentialsSection: View {
             Section {
                 HStack(spacing: 8.0) {
                     ProgressView()
+                        .macSpinnerSize()
                     Text("Checking", tableName: "ContentCredentials")
                         .foregroundStyle(.secondary)
                 }

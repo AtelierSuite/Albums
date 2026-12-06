@@ -168,6 +168,7 @@ struct MoveToLibrarySheet: View {
                         .tint(.accent)
                 } else {
                     ProgressView()
+                        .macSpinnerSize()
                         .progressViewStyle(.circular)
                 }
                 Text("Move.Moving")
