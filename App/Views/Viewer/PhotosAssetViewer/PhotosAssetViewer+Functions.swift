@@ -188,8 +188,16 @@ extension PhotosAssetViewer {
 
         let assetToRestore = photosViewer.displayedAsset
         let assetsToRestore = photosViewer.allAssets
-        let indexToRestore = photosViewer.currentIndex
 
+        #if os(macOS)
+        pipManager.start(with: image) {
+            if let asset = assetToRestore {
+                ViewerWindowController.open(.photo(selectedID: asset.localIdentifier,
+                                                   siblingIDs: assetsToRestore.map(\.localIdentifier)))
+            }
+        }
+        #else
+        let indexToRestore = photosViewer.currentIndex
         pipManager.start(with: image) { [photosViewer] in
             if let asset = assetToRestore {
                 photosViewer.allAssets = assetsToRestore
@@ -197,6 +205,7 @@ extension PhotosAssetViewer {
                 photosViewer.displayedAsset = asset
             }
         }
+        #endif
     }
 
     func loadThumbnail() {
