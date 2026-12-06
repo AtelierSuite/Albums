@@ -86,13 +86,13 @@ extension MCPToolHandler {
         ),
         Tool(
             name: "import_from_path",
-            description: "Import an image or video from a local path inside ~/Pictures or a folder authorized in Albums Settings > MCP.",
+            description: "Import an image or video (up to 50 MB for images, 2 GB for videos) from a local path inside ~/Pictures or a folder authorized in Albums Settings > MCP.",
             inputSchema: schema(properties: [
                 "path": stringProp("Absolute local file path."),
                 "name": stringProp("Optional pic name without extension. Defaults to the filename."),
                 "album_id": stringProp("Destination album ID. Omit to place in the root collection."),
                 "library_id": stringProp("Target library ID. Defaults to the current library."),
-                "skip_duplicates": boolProp("Skip import if a perceptually similar image already exists in the library.")
+                "skip_duplicates": boolProp("Skip import if a perceptually similar pic or video already exists in the library.")
             ], required: ["path"]),
             annotations: .init(title: "Import From Path", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false)
         ),
@@ -104,8 +104,8 @@ extension MCPToolHandler {
                 "album_id": stringProp("Destination album ID. Omit to import into root."),
                 "library_id": stringProp("Target library ID. Defaults to the current library."),
                 "recursive": boolProp("Recurse into subdirectories (default false)."),
-                "create_subalbums": boolProp("When recursive=true, mirror subdirectories as nested albums (default true)."),
-                "skip_duplicates": boolProp("Skip images that perceptually match existing pics in the library.")
+                "create_subalbums": boolProp("When recursive=true, mirror subdirectories as nested albums, reusing existing albums with the same name (default true)."),
+                "skip_duplicates": boolProp("Skip images and videos that perceptually match existing pics in the library.")
             ], required: ["path"]),
             annotations: .init(title: "Import Folder", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false)
         ),

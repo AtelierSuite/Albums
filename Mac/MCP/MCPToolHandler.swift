@@ -13,6 +13,7 @@ struct MCPToolHandler: Sendable {
     let onMutation: @Sendable ([String]) async -> Void
 
     private static let maxImportBytes = 50 * 1024 * 1024
+    private static let maxVideoImportBytes = 2 * 1024 * 1024 * 1024
     private static let mutatingTools: Set<String> = [
         "import_pic", "import_from_path", "import_folder",
         "create_album", "rename_album", "move_album",
@@ -656,6 +657,14 @@ struct MCPToolHandler: Sendable {
         let baseName = customName ?? fileURL.deletingPathExtension().lastPathComponent
 
         if fileType?.conforms(to: .movie) == true {
+            let fileSize = (try? fileURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            guard fileSize <= Self.maxVideoImportBytes else {
+                throw MCPToolError.invalidArgument("Video exceeds maximum size of 2 GB: \(fileURL.lastPathComponent)")
+            }
+            if skipDuplicates, let poster = await Pic.makeVideoThumbnail(fileURL),
+               await isDuplicateImage(poster, inLibrary: libraryID, albumID: albumID, albumName: albumName) {
+                return SingleImportOutcome(picID: nil, name: baseName, mediaType: "video", skippedDuplicate: true)
+            }
             let data = try Data(contentsOf: fileURL, options: .alwaysMapped)
             let duration = (try? await AVURLAsset(url: fileURL).load(.duration))?.seconds ?? 0
             let ext = fileURL.pathExtension.lowercased()
