@@ -1,5 +1,6 @@
 import AppKit
 import Engine
+import UserNotifications
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
@@ -17,8 +18,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
+        model.mcpServer.configure(navigation: model.navigation, auth: model.auth)
         showMainWindow()
         backgroundSync.start()
+        model.mcpServer.startIfEnabled()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        model.mcpServer.stop()
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {

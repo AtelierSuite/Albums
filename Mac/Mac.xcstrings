@@ -1271,6 +1271,171 @@
           }
         }
       }
+    },
+    "MCP.Notification.Title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "MCP-Server aktiv" } },
+        "en": { "stringUnit": { "state": "translated", "value": "MCP Server Running" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "MCPサーバが稼働中" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "MCP 서버 실행 중" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "MCP 服务器运行中" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "MCP 伺服器執行中" } }
+      }
+    },
+    "MCP.Notification.Running": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Agenten können sich lokal über Port %d mit Albums verbinden." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Local agents can connect to Albums on port %d." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ローカルエージェントがポート %d でAlbumsに接続できます。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "로컬 에이전트가 포트 %d에서 Albums에 연결할 수 있습니다." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "本地代理可通过端口 %d 连接到 Albums。" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "本機代理可透過連接埠 %d 連線到 Albums。" } }
+      }
+    },
+    "Settings.MCP": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "MCP" } },
+        "en": { "stringUnit": { "state": "translated", "value": "MCP" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "MCP" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "MCP" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "MCP" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "MCP" } }
+      }
+    },
+    "Settings.MCP.Enable": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "MCP-Server aktivieren" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Enable MCP Server" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "MCPサーバを有効にする" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "MCP 서버 활성화" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "启用 MCP 服务器" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "啟用 MCP 伺服器" } }
+      }
+    },
+    "Settings.MCP.ReadOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Nur-Lesen-Modus" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Read-Only Mode" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "読み取り専用モード" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "읽기 전용 모드" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "只读模式" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "唯讀模式" } }
+      }
+    },
+    "Settings.MCP.Description": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Erlaubt lokalen KI-Agenten das Durchsuchen, Importieren und Organisieren von Bildern über einen lokalen Streamable-HTTP-MCP-Server. Bleibt über Neustarts hinweg aktiviert und informiert per Mitteilung." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Allow local AI agents to browse, import, and organize pics over a loopback Streamable HTTP MCP server. Stays enabled across launches and notifies you when running." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ローカルのAIエージェントがループバックのStreamable HTTP MCPサーバ経由で写真を閲覧・読み込み・整理できるようにします。再起動後も有効が維持され、起動時に通知されます。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "로컬 AI 에이전트가 루프백 Streamable HTTP MCP 서버를 통해 사진을 탐색, 가져오기 및 정리할 수 있습니다. 앱을 다시 시작해도 유지되며 실행 시 알림이 표시됩니다." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "允许本地 AI 代理通过回环 Streamable HTTP MCP 服务器浏览、导入和整理图片。重新启动后保持启用，并在启动时发送通知。" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "允許本機 AI 代理透過迴路 Streamable HTTP MCP 伺服器瀏覽、匯入與整理圖片。重新啟動後會保持啟用，並在啟動時通知您。" } }
+      }
+    },
+    "Settings.MCP.Endpoint": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Endpunkt" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Endpoint" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "エンドポイント" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "엔드포인트" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "端点" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "端點" } }
+      }
+    },
+    "Settings.MCP.Configuration": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Client-Konfiguration" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Client Config" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "クライアント設定" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "클라이언트 구성" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "客户端配置" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "用戶端設定" } }
+      }
+    },
+    "Settings.MCP.CopyConfig": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Konfiguration kopieren" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Copy Config" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "設定をコピー" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "구성 복사" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "复制配置" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "拷貝設定" } }
+      }
+    },
+    "Settings.MCP.Copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Kopiert" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Copied" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "コピーしました" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "복사됨" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已复制" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "已拷貝" } }
+      }
+    },
+    "Settings.MCP.RegenerateToken": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Token neu erstellen" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Regenerate Token" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "トークンを再生成" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "토큰 재생성" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新生成令牌" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "重新產生權杖" } }
+      }
+    },
+    "Settings.MCP.ImportFolders": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Importordner" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Import Folders" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "読み込みフォルダ" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "가져오기 폴더" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "导入文件夹" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "匯入檔案夾" } }
+      }
+    },
+    "Settings.MCP.AddFolder": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Ordner hinzufügen…" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Add Folder…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "フォルダを追加…" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "폴더 추가…" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "添加文件夹…" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "加入檔案夾…" } }
+      }
+    },
+    "Settings.MCP.Authorize": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Erlauben" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Authorize" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "許可" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "허용" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "授权" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "授權" } }
+      }
+    },
+    "Settings.MCP.ImportFolders.Note": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "~/Pictures ist immer erlaubt. Füge weitere Ordner hinzu, aus denen Agenten lokale Dateien importieren dürfen." } },
+        "en": { "stringUnit": { "state": "translated", "value": "~/Pictures is always allowed. Add additional folders that agents can import local files from." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "~/Pictures は常に許可されます。エージェントがローカルファイルを読み込めるフォルダを追加できます。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "~/Pictures는 항상 허용됩니다. 에이전트가 로컬 파일을 가져올 수 있는 추가 폴더를 지정하세요." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "始终允许访问 ~/Pictures。添加允许代理导入本地文件的其他文件夹。" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "始終允許存取 ~/Pictures。加入允許代理匯入本機檔案的其他檔案夾。" } }
+      }
     }
   },
   "version": "1.0"

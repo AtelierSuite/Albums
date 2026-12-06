@@ -13,6 +13,9 @@ final class SettingsWindowController: NSWindowController {
             SettingsTab(MacText.string("Settings.General"), "gearshape") { GeneralSettingsPane() },
             SettingsTab(String(localized: "WebServer.Header", table: "WebServer"), "network") {
                 WebServerSettingsPane()
+            },
+            SettingsTab(MacText.string("Settings.MCP"), "cpu") {
+                MCPSettingsPane()
             }
         ]
         #if DEBUG
