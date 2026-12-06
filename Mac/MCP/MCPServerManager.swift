@@ -80,13 +80,7 @@ final class MCPServerManager {
         self.isReadOnly = defaults?.bool(forKey: Self.readOnlyKey) ?? false
         let storedPort = defaults?.integer(forKey: Self.portKey) ?? 0
         self.port = (1024...65535).contains(storedPort) ? UInt16(storedPort) : Self.defaultPort
-        if let existing = defaults?.string(forKey: Self.tokenKey), !existing.isEmpty {
-            self.authToken = existing
-        } else {
-            let generated = Self.generateToken()
-            defaults?.set(generated, forKey: Self.tokenKey)
-            self.authToken = generated
-        }
+        self.authToken = Self.loadOrCreateToken(defaults: defaults)
         self.authorizedFolders = MCPAuthorizedFoldersStore.load()
     }
 
@@ -216,7 +210,7 @@ final class MCPServerManager {
     func regenerateToken() {
         let newToken = Self.generateToken()
         authToken = newToken
-        defaults?.set(newToken, forKey: Self.tokenKey)
+        Self.storeToken(newToken, defaults: defaults)
         if bridge != nil {
             stop()
             start()
@@ -239,6 +233,27 @@ final class MCPServerManager {
     func removeAuthorizedFolder(_ folder: MCPAuthorizedFolder) {
         authorizedFolders.removeAll { $0.id == folder.id }
         MCPAuthorizedFoldersStore.save(authorizedFolders)
+    }
+
+    private static func loadOrCreateToken(defaults: UserDefaults?) -> String {
+        if let stored = MCPTokenKeychain.load(), !stored.isEmpty {
+            return stored
+        }
+        if let legacy = defaults?.string(forKey: tokenKey), !legacy.isEmpty {
+            storeToken(legacy, defaults: defaults)
+            return legacy
+        }
+        let generated = generateToken()
+        storeToken(generated, defaults: defaults)
+        return generated
+    }
+
+    private static func storeToken(_ token: String, defaults: UserDefaults?) {
+        if MCPTokenKeychain.save(token) {
+            defaults?.removeObject(forKey: tokenKey)
+        } else {
+            defaults?.set(token, forKey: tokenKey)
+        }
     }
 
     private static func generateToken() -> String {
@@ -280,5 +295,41 @@ private struct MCPBearerTokenValidator: HTTPRequestValidator {
             diff |= a ^ b
         }
         return diff == 0
+    }
+}
+
+private enum MCPTokenKeychain {
+
+    private static let service = "com.tsubuzaki.IllustMate.mcp"
+    private static let account = "MCPServerAuthToken"
+
+    private static var baseQuery: [CFString: Any] {
+        [
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrService: service,
+            kSecAttrAccount: account,
+            kSecUseDataProtectionKeychain: true
+        ]
+    }
+
+    static func load() -> String? {
+        var query = baseQuery
+        query[kSecReturnData] = true
+        query[kSecMatchLimit] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func save(_ token: String) -> Bool {
+        let data = Data(token.utf8)
+        let updateStatus = SecItemUpdate(baseQuery as CFDictionary, [kSecValueData: data] as CFDictionary)
+        if updateStatus == errSecSuccess { return true }
+        guard updateStatus == errSecItemNotFound else { return false }
+        var query = baseQuery
+        query[kSecValueData] = data
+        query[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
     }
 }
