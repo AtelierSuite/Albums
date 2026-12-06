@@ -63,15 +63,21 @@ enum MCPAuthorizedFoldersStore {
         authorizedFolders: [MCPAuthorizedFolder],
         _ body: (URL) async throws -> T
     ) async throws -> T {
-        let expanded = (rawPath as NSString).expandingTildeInPath
+        let home = realHomeDirectory
+        let expanded: String
+        if rawPath == "~" {
+            expanded = home
+        } else if rawPath.hasPrefix("~/") {
+            expanded = home + rawPath.dropFirst()
+        } else {
+            expanded = rawPath
+        }
         let targetURL = URL(fileURLWithPath: expanded).standardizedFileURL
         let targetPath = targetURL.path
 
-        if let picturesURL = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first {
-            let picturesPath = picturesURL.standardizedFileURL.path
-            if isPath(targetPath, inside: picturesPath) {
-                return try await body(targetURL)
-            }
+        let picturesPath = URL(fileURLWithPath: home).appendingPathComponent("Pictures").standardizedFileURL.path
+        if isPath(targetPath, inside: picturesPath) {
+            return try await body(targetURL)
         }
 
         for folder in authorizedFolders where isPath(targetPath, inside: folder.path) {
@@ -88,6 +94,14 @@ enum MCPAuthorizedFoldersStore {
         }
 
         throw MCPFolderAccessError.notAuthorized(targetPath)
+    }
+
+    // NSHomeDirectory() and ~ expansion point into the sandbox container, not the user's real home.
+    private static var realHomeDirectory: String {
+        if let entry = getpwuid(getuid()), let directory = entry.pointee.pw_dir {
+            return String(cString: directory)
+        }
+        return NSHomeDirectory()
     }
 
     private static func isPath(_ path: String, inside directory: String) -> Bool {
