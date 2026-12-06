@@ -10,6 +10,9 @@ struct PicImageExportable: Codable, Transferable {
     var name: String
 
     static var transferRepresentation: some TransferRepresentation {
+        ProxyRepresentation { (exportable: PicImageExportable) in
+            PicTransferable(id: exportable.id)
+        }
         FileRepresentation(exportedContentType: .image) { exportable in
             guard let url = await PicOriginalExporter.imageFileURL(forPicID: exportable.id,
                                                                    name: exportable.name) else {
@@ -18,9 +21,6 @@ struct PicImageExportable: Codable, Transferable {
             return SentTransferredFile(url)
         }
         .suggestedFileName { PicOriginalExporter.suggestedImageFilename(forPicID: $0.id, name: $0.name) }
-        ProxyRepresentation { (exportable: PicImageExportable) in
-            PicTransferable(id: exportable.id)
-        }
     }
 }
 
@@ -30,6 +30,9 @@ struct PicVideoExportable: Codable, Transferable {
     var name: String
 
     static var transferRepresentation: some TransferRepresentation {
+        ProxyRepresentation { (exportable: PicVideoExportable) in
+            PicTransferable(id: exportable.id)
+        }
         FileRepresentation(exportedContentType: .movie) { exportable in
             guard let url = await PicOriginalExporter.videoFileURL(forPicID: exportable.id,
                                                                    name: exportable.name) else {
@@ -38,9 +41,6 @@ struct PicVideoExportable: Codable, Transferable {
             return SentTransferredFile(url)
         }
         .suggestedFileName { PicOriginalExporter.suggestedVideoFilename(forPicID: $0.id, name: $0.name) }
-        ProxyRepresentation { (exportable: PicVideoExportable) in
-            PicTransferable(id: exportable.id)
-        }
     }
 }
 
@@ -62,6 +62,7 @@ enum PicOriginalExporter {
         let url = temporaryURL(base: name, ext: imageFileExtension(for: data))
         do {
             try data.write(to: url)
+            Drop.registerDraggedPicFile(url, picID: id)
             return url
         } catch {
             return nil
@@ -79,6 +80,7 @@ enum PicOriginalExporter {
         let url = temporaryURL(base: name, ext: ext)
         do {
             try FileManager.default.copyItem(at: sourceURL, to: url)
+            Drop.registerDraggedPicFile(url, picID: id)
             return url
         } catch {
             return nil

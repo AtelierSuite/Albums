@@ -2,6 +2,21 @@ import Foundation
 @preconcurrency import SQLite
 
 extension DataActor {
+    public func allAlbumSkeletons(sortedBy sortType: SortType) throws -> [Album] {
+        let sql = "SELECT id, name, cover_photo IS NOT NULL, parent_album_id, date_created FROM albums"
+        let stmt = try database.safeRows(sql, [])
+        let albums = stmt.map { row -> Album in
+            let id = row[0] as? String ?? ""
+            let name = row[1] as? String ?? ""
+            let hasCover = (row[2] as? Int64 ?? 0) != 0
+            let parentId = row[3] as? String
+            let dateCreated = Date(timeIntervalSince1970: row[4] as? Double ?? 0)
+            return Album(id: id, name: name, hasCoverPhoto: hasCover,
+                         parentAlbumID: parentId, dateCreated: dateCreated)
+        }
+        return sortAlbum(albums, sortedBy: sortType)
+    }
+
     public func albumsWithCounts(sortedBy sortType: SortType) throws -> [Album] {
         let rows = try database.safeRows(albumsTable)
         let albums = rows.map { row -> Album in

@@ -11,8 +11,14 @@ struct PicMoveMenu: View {
     var onMoved: () -> Void
     var onOtherLibraries: () -> Void
 
-    @State var rootAlbums: [Album] = []
-    @State var lastUsedAlbum: Album?
+    private var rootAlbums: [Album] {
+        AlbumHierarchyCache.shared.rootAlbums
+    }
+
+    private var lastUsedAlbum: Album? {
+        guard let id = LastUsedAlbum.id(in: DataActor.shared.collectionID) else { return nil }
+        return AlbumHierarchyCache.shared.album(for: id)
+    }
 
     var body: some View {
         Menu(title, systemImage: systemImage) {
@@ -47,9 +53,6 @@ struct PicMoveMenu: View {
                     onOtherLibraries()
                 }
             }
-        }
-        .task {
-            await loadAlbums()
         }
     }
 
@@ -86,15 +89,6 @@ struct PicMoveMenu: View {
                     AlbumCoverCache.shared.removeImages(forAlbumID: fromAlbumID)
                 }
             ))
-        }
-    }
-
-    func loadAlbums() async {
-        rootAlbums = (try? await DataActor.shared.albumsWithCounts(in: nil, sortedBy: .nameAscending)) ?? []
-        if let id = LastUsedAlbum.id(in: DataActor.shared.collectionID) {
-            lastUsedAlbum = await DataActor.shared.album(for: id)
-        } else {
-            lastUsedAlbum = nil
         }
     }
 }

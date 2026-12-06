@@ -18,8 +18,17 @@ extension PhotosCollectionView {
             .padding([.top], 20.0)
         }
         .onAppear {
-            if !hasFetchedCollections {
-                items = photosManager.fetchTopLevelCollections().sortedAlbums(by: albumSort)
+            items = photosManager.fetchTopLevelCollections().sortedAlbums(by: albumSort)
+            if hasFetchedCollections {
+                coverRefreshID += 1
+                if !isFetchingRootAssets {
+                    Task {
+                        isFetchingRootAssets = true
+                        rootAssets = oriented(await photosManager.fetchAssetsNotInAnyAlbum())
+                        isFetchingRootAssets = false
+                    }
+                }
+            } else {
                 hasFetchedCollections = true
             }
         }

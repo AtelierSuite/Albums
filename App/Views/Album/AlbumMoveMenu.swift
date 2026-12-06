@@ -8,8 +8,14 @@ struct AlbumMoveMenu: View {
     var onMoved: () -> Void
     var onOtherLibraries: () -> Void
 
-    @State var rootAlbums: [Album] = []
-    @State var lastUsedAlbum: Album?
+    private var rootAlbums: [Album] {
+        AlbumHierarchyCache.shared.rootAlbums
+    }
+
+    private var lastUsedAlbum: Album? {
+        guard let id = LastUsedAlbum.id(in: DataActor.shared.collectionID) else { return nil }
+        return AlbumHierarchyCache.shared.album(for: id)
+    }
 
     var body: some View {
         if album.parentAlbumID != nil {
@@ -28,13 +34,16 @@ struct AlbumMoveMenu: View {
                     }
                 }
             }
-            Section {
-                ForEach(rootAlbums) { rootAlbum in
-                    AlbumHierarchyMenuItem(
-                        targetAlbum: rootAlbum,
-                        excludingAlbumID: album.id
-                    ) { destinationAlbum in
-                        move(to: destinationAlbum)
+            if !rootAlbums.isEmpty {
+                Section {
+                    ForEach(rootAlbums) { rootAlbum in
+                        AlbumHierarchyMenuItem(
+                            targetAlbum: rootAlbum,
+                            excludingAlbumID: album.id,
+                            excludesDescendants: true
+                        ) { destinationAlbum in
+                            move(to: destinationAlbum)
+                        }
                     }
                 }
             }
@@ -43,9 +52,6 @@ struct AlbumMoveMenu: View {
                     onOtherLibraries()
                 }
             }
-        }
-        .task {
-            await loadAlbums()
         }
     }
 
@@ -57,63 +63,47 @@ struct AlbumMoveMenu: View {
             onMoved()
         }
     }
-
-    func loadAlbums() async {
-        rootAlbums = (try? await DataActor.shared.albumsWithCounts(in: nil, sortedBy: .nameAscending)) ?? []
-        if let id = LastUsedAlbum.id(in: DataActor.shared.collectionID) {
-            lastUsedAlbum = await DataActor.shared.album(for: id)
-        } else {
-            lastUsedAlbum = nil
-        }
-    }
 }
 
 struct AlbumHierarchyMenuItem: View {
 
     var targetAlbum: Album
     var excludingAlbumID: String
+    var excludesDescendants: Bool = false
     var onSelect: (Album) -> Void
-
-    @State var childAlbums: [Album]?
 
     var isExcluded: Bool {
         targetAlbum.id == excludingAlbumID
     }
 
-    var body: some View {
-        if let children = childAlbums {
-            if !children.isEmpty {
-                Menu(targetAlbum.name) {
-                    if !isExcluded {
-                        Button("Shared.MoveHere", systemImage: "tray.and.arrow.down") {
-                            onSelect(targetAlbum)
-                        }
-                        Divider()
-                    }
-                    ForEach(children) { child in
-                        AlbumHierarchyMenuItem(
-                            targetAlbum: child,
-                            excludingAlbumID: excludingAlbumID,
-                            onSelect: onSelect
-                        )
-                    }
-                }
-            } else if !isExcluded {
-                Button(targetAlbum.name) {
-                    onSelect(targetAlbum)
-                }
-            }
-        } else {
-            Button(targetAlbum.name) {
-                if !isExcluded { onSelect(targetAlbum) }
-            }
-            .task {
-                await loadChildAlbums()
-            }
-        }
+    var children: [Album] {
+        AlbumHierarchyCache.shared.children(of: targetAlbum.id)
     }
 
-    func loadChildAlbums() async {
-        childAlbums = (try? await DataActor.shared.albumsWithCounts(in: targetAlbum, sortedBy: .nameAscending)) ?? []
+    var body: some View {
+        if isExcluded && excludesDescendants {
+            EmptyView()
+        } else if !children.isEmpty {
+            Menu(targetAlbum.name) {
+                if !isExcluded {
+                    Button("Shared.MoveHere", systemImage: "tray.and.arrow.down") {
+                        onSelect(targetAlbum)
+                    }
+                    Divider()
+                }
+                ForEach(children) { child in
+                    AlbumHierarchyMenuItem(
+                        targetAlbum: child,
+                        excludingAlbumID: excludingAlbumID,
+                        excludesDescendants: excludesDescendants,
+                        onSelect: onSelect
+                    )
+                }
+            }
+        } else if !isExcluded {
+            Button(targetAlbum.name) {
+                onSelect(targetAlbum)
+            }
+        }
     }
 }
