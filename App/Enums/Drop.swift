@@ -1,6 +1,7 @@
 import CoreTransferable
 import Engine
 import Foundation
+import os
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -17,12 +18,23 @@ enum Drop: Transferable {
         ProxyRepresentation { Drop.pic($0) }
         // Browsers also offer the image's web URL, which may need auth (e.g. Pixiv), so prefer the dragged bytes.
         FileRepresentation(importedContentType: .image) { received in
-            Drop.file(try tempCopy(of: received.file))
+            if let picID = Drop.consumeDraggedPicID(for: received.file) {
+                return Drop.pic(PicTransferable(id: picID))
+            }
+            return Drop.file(try tempCopy(of: received.file))
         }
         FileRepresentation(importedContentType: .movie) { received in
-            Drop.file(try tempCopy(of: received.file))
+            if let picID = Drop.consumeDraggedPicID(for: received.file) {
+                return Drop.pic(PicTransferable(id: picID))
+            }
+            return Drop.file(try tempCopy(of: received.file))
         }
-        ProxyRepresentation { Drop.file($0) }
+        ProxyRepresentation { url in
+            if let picID = Drop.consumeDraggedPicID(for: url) {
+                return Drop.pic(PicTransferable(id: picID))
+            }
+            return Drop.file(url)
+        }
         ProxyRepresentation { Drop.importedPhoto($0) }
     }
 
@@ -106,6 +118,50 @@ enum Drop: Transferable {
         let destination = fileURL.deletingLastPathComponent().appendingPathComponent(name)
         guard (try? FileManager.default.moveItem(at: fileURL, to: destination)) != nil else { return fileURL }
         return destination
+    }
+
+    private struct DraggedPicRecord {
+        let picID: String
+        let path: String
+        let filename: String
+        let byteSize: Int64
+        let timestamp: Date
+    }
+
+    private static let recentDraggedPics = OSAllocatedUnfairLock<[DraggedPicRecord]>(initialState: [])
+
+    static func registerDraggedPicFile(_ url: URL, picID: String) {
+        let path = url.standardizedFileURL.path
+        let byteSize = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int64) ?? -1
+        let now = Date()
+        recentDraggedPics.withLock { records in
+            records.removeAll { now.timeIntervalSince($0.timestamp) > 15.0 }
+            records.append(DraggedPicRecord(
+                picID: picID,
+                path: path,
+                filename: url.lastPathComponent,
+                byteSize: byteSize,
+                timestamp: now
+            ))
+        }
+    }
+
+    static func consumeDraggedPicID(for receivedURL: URL) -> String? {
+        let path = receivedURL.standardizedFileURL.path
+        let filename = receivedURL.lastPathComponent
+        let byteSize = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int64) ?? -1
+        let now = Date()
+        return recentDraggedPics.withLock { records in
+            records.removeAll { now.timeIntervalSince($0.timestamp) > 15.0 }
+            if let index = records.firstIndex(where: { $0.path == path }) {
+                return records.remove(at: index).picID
+            }
+            if byteSize >= 0,
+               let index = records.firstIndex(where: { $0.filename == filename && $0.byteSize == byteSize }) {
+                return records.remove(at: index).picID
+            }
+            return nil
+        }
     }
 
     private static func tempCopy(of source: URL) throws -> URL {

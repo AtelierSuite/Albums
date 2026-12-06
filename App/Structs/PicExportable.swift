@@ -62,6 +62,7 @@ enum PicOriginalExporter {
         let url = temporaryURL(base: name, ext: imageFileExtension(for: data))
         do {
             try data.write(to: url)
+            Drop.registerDraggedPicFile(url, picID: id)
             return url
         } catch {
             return nil
@@ -79,6 +80,7 @@ enum PicOriginalExporter {
         let url = temporaryURL(base: name, ext: ext)
         do {
             try FileManager.default.copyItem(at: sourceURL, to: url)
+            Drop.registerDraggedPicFile(url, picID: id)
             return url
         } catch {
             return nil
