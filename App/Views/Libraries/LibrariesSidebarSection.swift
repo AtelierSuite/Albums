@@ -6,18 +6,15 @@ struct LibrariesSidebarSection: View {
 
     @EnvironmentObject var libraryManager: LibraryManager
     @EnvironmentObject var navigation: NavigationManager
-    @Environment(ConcurrencyManager.self) var concurrency
-    @Environment(ImageMigrationManager.self) var imageMigration
 
     @AppStorage("PhotosModeEnabled", store: UserDefaults(suiteName: "group.com.tsubuzaki.IllustMate"))
     var isPhotosModeEnabled: Bool = false
     @AppStorage("MacSidebarLibrariesExpanded")
     private var isExpanded: Bool = true
 
-    @State private var isCreatingLibrary: Bool = false
-    @State private var newLibraryName: String = ""
-    @State private var libraryToEdit: PicLibrary?
-    @State private var isEditingPhotos: Bool = false
+    @Binding var isCreatingLibrary: Bool
+    @Binding var libraryToEdit: PicLibrary?
+    @Binding var isEditingPhotos: Bool
 
     var body: some View {
         Section(isExpanded: $isExpanded) {
@@ -52,7 +49,6 @@ struct LibrariesSidebarSection: View {
                 Text("Libraries.Title", tableName: "Libraries")
                 Spacer(minLength: 0.0)
                 Button {
-                    newLibraryName = ""
                     isCreatingLibrary = true
                 } label: {
                     Image(systemName: "plus")
@@ -61,34 +57,6 @@ struct LibrariesSidebarSection: View {
                 .help(String(localized: "Libraries.New", table: "Libraries"))
                 .accessibilityLabel(Text("Libraries.New", tableName: "Libraries"))
             }
-        }
-        .alert(String(localized: "Libraries.New", table: "Libraries"), isPresented: $isCreatingLibrary) {
-            TextField(String(localized: "Libraries.New.Placeholder", table: "Libraries"),
-                      text: $newLibraryName)
-            Button(String(localized: "Shared.Create", table: "Libraries")) {
-                let trimmed = newLibraryName.trimmingCharacters(in: .whitespaces)
-                guard !trimmed.isEmpty else { return }
-                Task {
-                    _ = await libraryManager.createLibrary(name: trimmed)
-                }
-            }
-            Button("Shared.Cancel", role: .cancel) { }
-        }
-        .sheet(item: $libraryToEdit) { library in
-            EditLibrarySheet(library: library, dismissAll: {
-                libraryToEdit = nil
-            })
-            .environmentObject(libraryManager)
-            .environmentObject(navigation)
-            .environment(concurrency)
-            .environment(imageMigration)
-            .macSheetSizing()
-        }
-        .sheet(isPresented: $isEditingPhotos) {
-            PhotosLibrarySheet(dismissAll: {
-                isEditingPhotos = false
-            })
-            .macSheetSizing()
         }
     }
 
@@ -118,6 +86,56 @@ struct LibrariesSidebarSection: View {
         }
         .buttonStyle(.plain)
         .fontWeight(isActive ? .semibold : .regular)
+    }
+}
+struct LibrariesSidebarPresentations: ViewModifier {
+
+    @EnvironmentObject var libraryManager: LibraryManager
+    @EnvironmentObject var navigation: NavigationManager
+    @Environment(ConcurrencyManager.self) var concurrency
+    @Environment(ImageMigrationManager.self) var imageMigration
+
+    @Binding var isCreatingLibrary: Bool
+    @Binding var libraryToEdit: PicLibrary?
+    @Binding var isEditingPhotos: Bool
+
+    @State private var newLibraryName: String = ""
+
+    func body(content: Content) -> some View {
+        content
+            .alert(String(localized: "Libraries.New", table: "Libraries"), isPresented: $isCreatingLibrary) {
+                TextField(String(localized: "Libraries.New.Placeholder", table: "Libraries"),
+                          text: $newLibraryName)
+                Button(String(localized: "Shared.Create", table: "Libraries")) {
+                    let trimmed = newLibraryName.trimmingCharacters(in: .whitespaces)
+                    guard !trimmed.isEmpty else { return }
+                    Task {
+                        _ = await libraryManager.createLibrary(name: trimmed)
+                    }
+                }
+                Button("Shared.Cancel", role: .cancel) { }
+            }
+            .onChange(of: isCreatingLibrary) { _, isCreating in
+                if isCreating {
+                    newLibraryName = ""
+                }
+            }
+            .sheet(item: $libraryToEdit) { library in
+                EditLibrarySheet(library: library, dismissAll: {
+                    libraryToEdit = nil
+                })
+                .environmentObject(libraryManager)
+                .environmentObject(navigation)
+                .environment(concurrency)
+                .environment(imageMigration)
+                .macSheetSizing()
+            }
+            .sheet(isPresented: $isEditingPhotos) {
+                PhotosLibrarySheet(dismissAll: {
+                    isEditingPhotos = false
+                })
+                .macSheetSizing()
+            }
     }
 }
 #endif
