@@ -44,9 +44,7 @@ final class MCPServerManager {
 
     @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private var bridge: MCPHTTPBridge?
-    @ObservationIgnored private var transport: StatelessHTTPServerTransport?
-    @ObservationIgnored private var server: Server?
-    @ObservationIgnored private var startTask: Task<Void, Never>?
+    @ObservationIgnored private var generation = 0
     @ObservationIgnored private weak var navigation: NavigationManager?
     @ObservationIgnored private weak var auth: AuthenticationManager?
 
@@ -103,128 +101,120 @@ final class MCPServerManager {
     }
 
     func start() {
-        guard bridge == nil, startTask == nil else { return }
+        guard bridge == nil else { return }
         lastError = nil
-
-        let currentToken = authToken
+        generation += 1
+        let currentGeneration = generation
         let currentPort = port
 
-        startTask = Task { [weak self] in
-            guard let self else { return }
-            let pipeline = StandardValidationPipeline(validators: [
-                OriginValidator.localhost(),
-                MCPBearerTokenValidator(expectedToken: currentToken),
-                AcceptHeaderValidator(mode: .jsonOnly),
-                ContentTypeValidator(),
-                ProtocolVersionValidator()
-            ])
-            let transport = StatelessHTTPServerTransport(validationPipeline: pipeline)
-            let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
-            let server = Server(
-                name: "Albums",
-                version: version,
-                title: "Albums",
-                instructions: "Manage libraries, albums, and pics in Albums. Always prefer thumbnails before loading full images, and remember deletions are soft-deleted to Recently Deleted.",
-                capabilities: .init(tools: .init(listChanged: false))
-            )
+        let pipeline = StandardValidationPipeline(validators: [
+            OriginValidator.localhost(),
+            MCPBearerTokenValidator(expectedToken: authToken),
+            AcceptHeaderValidator(mode: .jsonOnly),
+            ContentTypeValidator(),
+            ProtocolVersionValidator()
+        ])
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let toolHandler = MCPToolHandler(
+            isReadOnly: { [weak self] in
+                await MainActor.run { self?.isReadOnly ?? true }
+            },
+            authorizedFolders: { [weak self] in
+                await MainActor.run { self?.authorizedFolders ?? [] }
+            },
+            onMutation: { [weak self] invalidatedAlbumIDs in
+                await MainActor.run {
+                    for albumID in invalidatedAlbumIDs {
+                        AlbumCoverCache.shared.removeImages(forAlbumID: albumID)
+                    }
+                    self?.navigation?.signalDataChanged()
+                }
+            }
+        )
 
-            let toolHandler = MCPToolHandler(
-                isReadOnly: { [weak self] in
-                    await MainActor.run { self?.isReadOnly ?? true }
-                },
-                authorizedFolders: { [weak self] in
-                    await MainActor.run { self?.authorizedFolders ?? [] }
-                },
-                onMutation: { [weak self] invalidatedAlbumIDs in
-                    await MainActor.run {
-                        for albumID in invalidatedAlbumIDs {
-                            AlbumCoverCache.shared.removeImages(forAlbumID: albumID)
-                        }
-                        self?.navigation?.signalDataChanged()
+        let bridge = MCPHTTPBridge(port: currentPort) { [weak self] request in
+            guard request.path == "/mcp" else {
+                return .error(statusCode: 404, .invalidRequest("Not Found"))
+            }
+            let isLocked = await MainActor.run { [weak self] in
+                guard let self else { return true }
+                return AppLockController.isEnabled && !(self.auth?.isUnlocked ?? false)
+            }
+            if isLocked {
+                return .error(statusCode: 403, .invalidRequest("Albums is locked"))
+            }
+            return await Self.respond(to: request, pipeline: pipeline, toolHandler: toolHandler, version: version)
+        }
+
+        do {
+            try bridge.start { [weak self] state in
+                Task { @MainActor [weak self] in
+                    guard let self, self.generation == currentGeneration else { return }
+                    switch state {
+                    case .ready:
+                        self.isRunning = true
+                        self.lastError = nil
+                        await MCPNotifications.sendServerStarted(port: currentPort)
+                    case .failed(let error):
+                        self.lastError = error.localizedDescription
+                        self.stop()
+                    case .cancelled:
+                        self.isRunning = false
+                    default:
+                        break
                     }
                 }
-            )
-
-            await server.withMethodHandler(ListTools.self) { _ in
-                ListTools.Result(tools: MCPToolHandler.tools)
             }
-            await server.withMethodHandler(CallTool.self) { params in
-                await toolHandler.callTool(params)
-            }
-
-            do {
-                try await server.start(transport: transport)
-            } catch {
-                self.lastError = error.localizedDescription
-                self.startTask = nil
-                return
-            }
-
-            let bridge = MCPHTTPBridge(port: currentPort) { [weak self] request in
-                guard request.path == "/mcp" else {
-                    return .error(statusCode: 404, .invalidRequest("Not Found"))
-                }
-                let isLocked = await MainActor.run { [weak self] in
-                    guard let self else { return true }
-                    return AppLockController.isEnabled && !(self.auth?.isUnlocked ?? false)
-                }
-                if isLocked {
-                    return .error(statusCode: 403, .invalidRequest("Albums is locked"))
-                }
-                return await transport.handleRequest(request)
-            }
-
-            do {
-                try bridge.start { [weak self] state in
-                    Task { @MainActor [weak self] in
-                        guard let self else { return }
-                        switch state {
-                        case .ready:
-                            self.isRunning = true
-                            self.lastError = nil
-                            await MCPNotifications.sendServerStarted(port: currentPort)
-                        case .failed(let error):
-                            self.lastError = error.localizedDescription
-                            self.stop()
-                        case .cancelled:
-                            self.isRunning = false
-                        default:
-                            break
-                        }
-                    }
-                }
-                self.server = server
-                self.transport = transport
-                self.bridge = bridge
-                self.startTask = nil
-            } catch {
-                await server.stop()
-                self.lastError = error.localizedDescription
-                self.startTask = nil
-            }
+            self.bridge = bridge
+        } catch {
+            lastError = error.localizedDescription
         }
     }
 
     func stop() {
-        startTask?.cancel()
-        startTask = nil
+        generation += 1
         bridge?.stop()
         bridge = nil
-        let currentServer = server
-        server = nil
-        transport = nil
         isRunning = false
         MCPNotifications.clearRunningNotification()
-        if let currentServer {
-            Task { await currentServer.stop() }
+    }
+
+    // The stateless transport keys responses by JSON-RPC id, so concurrent clients reusing ids need separate servers.
+    nonisolated private static func respond(
+        to request: MCP.HTTPRequest,
+        pipeline: StandardValidationPipeline,
+        toolHandler: MCPToolHandler,
+        version: String
+    ) async -> MCP.HTTPResponse {
+        let transport = StatelessHTTPServerTransport(validationPipeline: pipeline)
+        let server = Server(
+            name: "Albums",
+            version: version,
+            title: "Albums",
+            instructions: "Manage libraries, albums, and pics in Albums. Always prefer thumbnails before loading full images, and remember deletions are soft-deleted to Recently Deleted.",
+            capabilities: .init(tools: .init(listChanged: false))
+        )
+        await server.withMethodHandler(ListTools.self) { _ in
+            ListTools.Result(tools: MCPToolHandler.tools)
         }
+        await server.withMethodHandler(CallTool.self) { params in
+            await toolHandler.callTool(params)
+        }
+        do {
+            try await server.start(transport: transport)
+        } catch {
+            return .error(statusCode: 500, .internalError(error.localizedDescription))
+        }
+        let response = await transport.handleRequest(request)
+        await server.stop()
+        return response
     }
 
     func regenerateToken() {
         let newToken = Self.generateToken()
         authToken = newToken
         defaults?.set(newToken, forKey: Self.tokenKey)
-        if isRunning {
+        if bridge != nil {
             stop()
             start()
         }
