@@ -12,6 +12,7 @@ final class AppModel {
     let auth = AuthenticationManager()
     let pipManager = PictureInPictureManager()
     let webServer = WebServerManager()
+    let mcpServer = MCPServerManager()
     let imageMigration = ImageMigrationManager()
     let importManager = ImportManager.shared
     let openRequests = MacOpenRequests()
@@ -30,6 +31,7 @@ extension View {
             .environment(model.auth)
             .environment(model.pipManager)
             .environment(model.webServer)
+            .environment(model.mcpServer)
             .environment(model.imageMigration)
             .environment(model.openRequests)
     }

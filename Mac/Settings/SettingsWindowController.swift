@@ -13,6 +13,9 @@ final class SettingsWindowController: NSWindowController {
             SettingsTab(MacText.string("Settings.General"), "gearshape") { GeneralSettingsPane() },
             SettingsTab(String(localized: "WebServer.Header", table: "WebServer"), "network") {
                 WebServerSettingsPane()
+            },
+            SettingsTab(MacText.string("Settings.MCP"), "cpu") {
+                MCPSettingsPane()
             }
         ]
         #if DEBUG
@@ -23,7 +26,7 @@ final class SettingsWindowController: NSWindowController {
         })
         for pane in panes {
             let hostingController = NSHostingController(rootView: AnyView(pane.content.appLockCover().environment(model)))
-            hostingController.sizingOptions = .intrinsicContentSize
+            hostingController.sizingOptions = [.intrinsicContentSize, .preferredContentSize]
             hostingController.title = pane.title
             let item = NSTabViewItem(viewController: hostingController)
             item.label = pane.title

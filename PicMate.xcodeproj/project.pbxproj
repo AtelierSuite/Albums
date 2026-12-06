@@ -19,6 +19,7 @@
 		92E52CFA44C5ABBC3B7DDE70 /* Save to Photos.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9F42FAE0F7A3DC547098315C /* Save to Photos.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A6B15AF95D716B1706E55908 /* Engine.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 27B3EAF4F021334CADD9AF51 /* Engine.framework */; };
 		B897406B5F635F05673D5265 /* C2PA in Frameworks */ = {isa = PBXBuildFile; productRef = 00162EDB08922350ACB5F370 /* C2PA */; };
+		4D4350012FA00001004D4350 /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = 4D4350032FA00001004D4350 /* MCP */; };
 		C1599215BD07066D58C0808C /* Photostand.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E4E717BC2F5F09CA000C13CB /* Photostand.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C2FA00012F9A000100C2FA01 /* C2PA in Frameworks */ = {isa = PBXBuildFile; productRef = C2FA00032F9A000100C2FA01 /* C2PA */; };
 		C972C07C039BBA0840300BA6 /* Engine.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 27B3EAF4F021334CADD9AF51 /* Engine.framework */; };
@@ -520,6 +521,7 @@
 				0A58912E61CD609B892CAB5C /* Cocoa.framework in Frameworks */,
 				717253B774AD755FED4FD896 /* Engine.framework in Frameworks */,
 				B897406B5F635F05673D5265 /* C2PA in Frameworks */,
+				4D4350012FA00001004D4350 /* MCP in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -770,6 +772,7 @@
 			name = "Albums for Mac";
 			packageProductDependencies = (
 				00162EDB08922350ACB5F370 /* C2PA */,
+				4D4350032FA00001004D4350 /* MCP */,
 			);
 			productName = Albums;
 			productReference = 19F5B2A2914AEC30A4698DE7 /* Albums.app */;
@@ -909,6 +912,7 @@
 			packageReferences = (
 				A1B2C3032ACABCDE00D751FB /* XCRemoteSwiftPackageReference "SQLite.swift" */,
 				C2FA00022F9A000100C2FA01 /* XCRemoteSwiftPackageReference "c2pa-swift" */,
+				4D4350022FA00001004D4350 /* XCRemoteSwiftPackageReference "swift-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E4614CE42ACA86C900D751FB /* Products */;
@@ -2176,6 +2180,14 @@
 				minimumVersion = 0.0.15;
 			};
 		};
+		4D4350022FA00001004D4350 /* XCRemoteSwiftPackageReference "swift-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/modelcontextprotocol/swift-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.10.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -2183,6 +2195,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C2FA00022F9A000100C2FA01 /* XCRemoteSwiftPackageReference "c2pa-swift" */;
 			productName = C2PA;
+		};
+		4D4350032FA00001004D4350 /* MCP */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4D4350022FA00001004D4350 /* XCRemoteSwiftPackageReference "swift-sdk" */;
+			productName = MCP;
 		};
 		8985FAD43D565C373AF23DCD /* SQLite */ = {
 			isa = XCSwiftPackageProductDependency;
