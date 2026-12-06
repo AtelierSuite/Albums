@@ -534,11 +534,12 @@ struct MCPToolHandler: Sendable {
             throw MCPToolError.invalidArgument("pic_ids and pinned are required.")
         }
         let (libraryID, dataActor) = try await resolveDataActor(args)
-        await dataActor.setPinned(pinned, forPicsWithIDs: picIDs)
+        let existingIDs = try await dataActor.pics(withIDs: picIDs).map(\.id)
+        await dataActor.setPinned(pinned, forPicsWithIDs: existingIDs)
         await onMutation([])
         return try jsonResult([
             "library_id": libraryID,
-            "updated_count": picIDs.count,
+            "updated_count": existingIDs.count,
             "pinned": pinned
         ])
     }
