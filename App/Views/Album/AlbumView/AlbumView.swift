@@ -177,7 +177,9 @@ struct AlbumView: View {
             }
             .onChange(of: isDuplicateCheckerPresented) { _, isPresented in
                 if !isPresented {
-                    refreshPicsAndSet()
+                    Task {
+                        await refreshData()
+                    }
                 }
             }
             .sheet(isPresented: $isIntelligentSortPresented) {
@@ -194,7 +196,9 @@ struct AlbumView: View {
             }
             .onChange(of: isIntelligentSortPresented) { _, isPresented in
                 if !isPresented {
-                    refreshPicsAndSet()
+                    Task {
+                        await refreshData()
+                    }
                 }
             }
             .sheet(item: $movePayload) { payload in
@@ -247,8 +251,14 @@ struct AlbumView: View {
                 hasCompletedInitialLoad = true
             }
             .onAppear {
-                Task {
-                    await refreshRecentlyDeletedCount()
+                if hasCompletedInitialLoad {
+                    Task {
+                        await refreshData()
+                    }
+                } else {
+                    Task {
+                        await refreshRecentlyDeletedCount()
+                    }
                 }
             }
             .task(id: currentAlbum.map { "\($0.id)-\($0.hasCoverPhoto)-\($0.coverPhoto != nil)" }) {

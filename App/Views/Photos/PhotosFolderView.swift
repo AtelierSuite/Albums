@@ -103,8 +103,9 @@ struct PhotosFolderView: View {
             }
         }
         .onAppear {
-            if !hasFetched {
-                fetchContent()
+            fetchContent()
+            if hasFetched {
+                coverRefreshID += 1
             }
         }
         .alert("ViewTitle.Albums.Create", isPresented: $isAddingAlbum) {

@@ -33,12 +33,15 @@ public final class Album: Identifiable, Hashable, @unchecked Sendable {
 
     public static func == (lhs: Album, rhs: Album) -> Bool {
         lhs.id == rhs.id && lhs.name == rhs.name && lhs.hasCoverPhoto == rhs.hasCoverPhoto
+            && lhs.childAlbumCount == rhs.childAlbumCount && lhs.childPicCount == rhs.childPicCount
     }
 
     public func hash(into hasher: inout Hasher) {
         hasher.combine(id)
         hasher.combine(name)
         hasher.combine(hasCoverPhoto)
+        hasher.combine(childAlbumCount)
+        hasher.combine(childPicCount)
     }
 
     public func identifiableString() -> String {
