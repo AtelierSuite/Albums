@@ -404,7 +404,11 @@ extension PicViewer {
         guard let pic = viewer.displayedPic else { return }
         let albumID = pic.containingAlbumID
         let libraryID = libraryManager.currentLibrary.id
+        #if os(macOS)
+        (NSApp.delegate as? AppDelegate)?.showMainWindow()
+        #else
         viewer.origin = .album(id: albumID)
+        #endif
         Task {
             await navigation.showInAlbum(picID: pic.id, albumID: albumID, libraryID: libraryID)
         }
