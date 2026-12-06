@@ -42,6 +42,11 @@ struct MacRootView: View {
                     navigation.signalDataChanged()
                 }
             }
+            #if DEBUG
+            .overlay(alignment: .top) {
+                SyncDebugOverlay()
+            }
+            #endif
             .overlay(alignment: .bottomLeading) {
                 PictureInPictureLayerView(pipManager: pipManager)
                     .frame(width: 1, height: 1)
