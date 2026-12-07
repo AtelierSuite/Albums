@@ -117,5 +117,6 @@ struct CollectionView: View {
               .macBackButton()
             })
         }
+        .macSwipeBackContainer(depth: navigation.collectionTabPath.count)
     }
 }
