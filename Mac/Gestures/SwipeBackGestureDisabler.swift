@@ -18,9 +18,11 @@ struct SwipeBackGestureDisabler: View {
 struct SwipeBackAnchor: NSViewRepresentable {
 
     var onView: (NSView) -> Void
+    var onWindow: ((NSWindow) -> Void)?
 
     func makeNSView(context: Context) -> NSView {
         let view = SwipeBackAnchorView()
+        view.onWindow = onWindow
         onView(view)
         return view
     }
@@ -29,22 +31,36 @@ struct SwipeBackAnchor: NSViewRepresentable {
 }
 
 private final class SwipeBackAnchorView: NSView {
+
+    var onWindow: ((NSWindow) -> Void)?
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         nil
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let window {
+            onWindow?(window)
+        }
     }
 }
 
 struct SwipeBackContainerModifier: ViewModifier {
 
+    var depth: Int
     @State private var container = SwipeBackContainer()
 
     func body(content: Content) -> some View {
         content
             .background {
-                SwipeBackAnchor { container.view = $0 }
+                SwipeBackAnchor { container.view = $0 } onWindow: { container.window = $0 }
             }
             .onAppear {
-                SwipeBackCoordinator.shared.containerDidAppear(container)
+                SwipeBackCoordinator.shared.containerDidAppear(container, depth: depth)
+            }
+            .onChange(of: depth) { oldDepth, newDepth in
+                SwipeBackCoordinator.shared.container(container, didChangeDepthFrom: oldDepth, to: newDepth)
             }
             .onDisappear {
                 SwipeBackCoordinator.shared.containerDidDisappear(container)

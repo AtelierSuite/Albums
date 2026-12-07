@@ -286,22 +286,8 @@ struct MainSplitView: View {
                     PhotosAlbumContentView(collection: wrapper.collection)
                 }
             case .photosFolder(let wrapper):
-                NavigationStack {
-                    PhotosFolderView(folder: wrapper.collectionList)
-                        .navigationDestination(for: ViewPath.self) { viewPath in
-                            Group {
-                                switch viewPath {
-                                case .photosFolder(let innerWrapper):
-                                    PhotosFolderView(folder: innerWrapper.collectionList)
-                                case .photosAlbum(let innerWrapper):
-                                    PhotosAlbumContentView(collection: innerWrapper.collection)
-                                default: Color.clear
-                                }
-                            }
-                            .macBackButton()
-                        }
-                }
-                .macSwipeBackContainer()
+                PhotosFolderNavigationStack(wrapper: wrapper)
+                    .id(wrapper)
             default: Color.clear
             }
         }

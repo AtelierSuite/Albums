@@ -40,7 +40,7 @@ struct AlbumNavigationStack: View {
                         .macBackButton()
                     }
             }
-            .macSwipeBackContainer()
+            .macSwipeBackContainer(depth: viewPath.count)
         }
         .id(album.id)
     }

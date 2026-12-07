@@ -22,6 +22,7 @@ struct MacBackButtonModifier: ViewModifier {
             .toolbar {
                 ToolbarItem(placement: .navigation) {
                     Button(MacText.string("Menu.Back"), systemImage: "chevron.backward") {
+                        SwipeBackCoordinator.shared.prepareForBack(from: page)
                         dismiss()
                     }
                     .keyboardShortcut("[", modifiers: .command)

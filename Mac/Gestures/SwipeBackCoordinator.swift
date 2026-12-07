@@ -4,16 +4,21 @@ import SwiftUI
 @MainActor
 final class SwipeBackPage {
     weak var view: NSView?
-    var snapshot: CGImage?
-    var snapshotSize: CGSize = .zero
-    var hasAppeared = false
     var isSwipeDisabled = false
     var goBack: (() -> Void)?
+}
+
+struct SwipeBackSnapshot {
+    let image: CGImage
+    let size: CGSize
 }
 
 @MainActor
 final class SwipeBackContainer {
     weak var view: NSView?
+    weak var window: NSWindow?
+    var depth = 0
+    var snapshots: [SwipeBackSnapshot?] = []
 }
 
 extension EnvironmentValues {
@@ -26,15 +31,20 @@ final class SwipeBackCoordinator {
     static let shared = SwipeBackCoordinator()
 
     private struct PendingSnapshot {
-        let image: CGImage
-        let size: CGSize
+        let snapshot: SwipeBackSnapshot
+        let rect: CGRect
+        let depth: Int
         let date: Date
+        weak var window: NSWindow?
+        weak var container: SwipeBackContainer?
     }
 
     private var containers: [SwipeBackContainer] = []
     private var pages: [SwipeBackPage] = []
     private var pendingSnapshot: PendingSnapshot?
     private var monitor: Any?
+    private var transitionOverlay: SwipeBackOverlayView?
+    private var suppressesNextTransition = false
 
     private var candidate: SwipeBackPage?
     private var candidateX: CGFloat = 0.0
@@ -42,33 +52,59 @@ final class SwipeBackCoordinator {
     private var session: SwipeBackSession?
     private var isConsumingMomentum = false
 
-    func containerDidAppear(_ container: SwipeBackContainer) {
+    func containerDidAppear(_ container: SwipeBackContainer, depth: Int) {
         installMonitorIfNeeded()
         if !containers.contains(where: { $0 === container }) {
             containers.append(container)
         }
+        if container.snapshots.count != depth {
+            container.snapshots = Array(repeating: nil, count: depth)
+        }
+        container.depth = depth
     }
 
     func containerDidDisappear(_ container: SwipeBackContainer) {
         containers.removeAll { $0 === container }
     }
 
+    func container(_ container: SwipeBackContainer, didChangeDepthFrom oldDepth: Int, to newDepth: Int) {
+        container.depth = newDepth
+        let pending = takePendingSnapshot(for: container, depth: oldDepth)
+        let animates = !suppressesNextTransition && session == nil
+        suppressesNextTransition = false
+
+        if newDepth > oldDepth {
+            container.snapshots = Array(container.snapshots.prefix(oldDepth))
+            container.snapshots += Array(repeating: nil, count: oldDepth - container.snapshots.count)
+            container.snapshots.append(pending?.snapshot)
+            container.snapshots += Array(repeating: nil, count: newDepth - oldDepth - 1)
+            if animates, newDepth == oldDepth + 1, let pending, let window = pending.window {
+                animatePush(in: window, rect: pending.rect, from: pending.snapshot)
+            }
+        } else if newDepth < oldDepth {
+            let revealed = newDepth < container.snapshots.count ? container.snapshots[newDepth] : nil
+            container.snapshots = Array(container.snapshots.prefix(newDepth))
+            if animates, newDepth == oldDepth - 1, let pending, let window = pending.window {
+                animatePop(in: window, rect: pending.rect, from: pending.snapshot, revealing: revealed)
+            }
+        }
+    }
+
     func pageDidAppear(_ page: SwipeBackPage) {
         installMonitorIfNeeded()
-        if !page.hasAppeared {
-            page.hasAppeared = true
-            if let pendingSnapshot, Date().timeIntervalSince(pendingSnapshot.date) < 3.0 {
-                page.snapshot = pendingSnapshot.image
-                page.snapshotSize = pendingSnapshot.size
-            }
-            pendingSnapshot = nil
-        }
         pages.removeAll { $0 === page }
         pages.append(page)
     }
 
     func pageDidDisappear(_ page: SwipeBackPage) {
         pages.removeAll { $0 === page }
+    }
+
+    func prepareForBack(from page: SwipeBackPage) {
+        guard let view = page.view,
+              let window = view.window,
+              let container = container(in: window) else { return }
+        captureSnapshot(of: view, in: container)
     }
 
     private func installMonitorIfNeeded() {
@@ -84,7 +120,7 @@ final class SwipeBackCoordinator {
     private func handle(_ event: NSEvent) -> Bool {
         switch event.type {
         case .leftMouseDown:
-            captureContainerSnapshot(for: event)
+            captureSnapshot(for: event)
             return false
         case .scrollWheel:
             return handleScroll(event)
@@ -93,16 +129,118 @@ final class SwipeBackCoordinator {
         }
     }
 
-    private func captureContainerSnapshot(for event: NSEvent) {
-        guard session == nil,
+    private func container(in window: NSWindow) -> SwipeBackContainer? {
+        containers.last { $0.window === window }
+    }
+
+    private func topPage(in window: NSWindow, at location: CGPoint) -> SwipeBackPage? {
+        pages.last { page in
+            guard let view = page.view, view.window === window else { return false }
+            return view.convert(view.bounds, to: nil).contains(location)
+        }
+    }
+
+    private func captureSnapshot(for event: NSEvent) {
+        guard session == nil, transitionOverlay == nil,
               let window = event.window,
-              let container = containers.last(where: { container in
-                  guard let view = container.view, view.window === window else { return false }
-                  return view.convert(view.bounds, to: nil).contains(event.locationInWindow)
-              }),
-              let view = container.view,
-              let image = Self.snapshot(of: view) else { return }
-        pendingSnapshot = PendingSnapshot(image: image, size: view.bounds.size, date: Date())
+              let container = container(in: window) else { return }
+        let view: NSView
+        if container.depth > 0 {
+            guard let pageView = topPage(in: window, at: event.locationInWindow)?.view else { return }
+            view = pageView
+        } else {
+            guard let containerView = container.view, containerView.window === window,
+                  containerView.convert(containerView.bounds, to: nil).contains(event.locationInWindow) else { return }
+            view = containerView
+        }
+        captureSnapshot(of: view, in: container)
+    }
+
+    private func captureSnapshot(of view: NSView, in container: SwipeBackContainer) {
+        guard let window = view.window else { return }
+        let rect = view.convert(view.bounds, to: nil)
+        guard let image = Self.snapshot(of: rect, in: window) else { return }
+        pendingSnapshot = PendingSnapshot(snapshot: SwipeBackSnapshot(image: image, size: rect.size),
+                                          rect: rect,
+                                          depth: container.depth,
+                                          date: Date(),
+                                          window: window,
+                                          container: container)
+    }
+
+    private func takePendingSnapshot(for container: SwipeBackContainer, depth: Int) -> PendingSnapshot? {
+        defer { pendingSnapshot = nil }
+        guard let pendingSnapshot, pendingSnapshot.container === container,
+              pendingSnapshot.depth == depth,
+              Date().timeIntervalSince(pendingSnapshot.date) < 30.0 else { return nil }
+        return pendingSnapshot
+    }
+
+    private func animatePush(in window: NSWindow, rect: CGRect, from previous: SwipeBackSnapshot) {
+        guard let overlay = makeTransitionOverlay(in: window, rect: rect, previous: previous.image, current: nil) else {
+            return
+        }
+        overlay.setTranslation(overlay.bounds.width, animated: false)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in
+            guard self?.transitionOverlay === overlay else { return }
+            overlay.setCurrent(Self.snapshot(of: rect, in: window))
+            overlay.setTranslation(0.0, animated: true, duration: 0.3) {
+                self?.removeTransitionOverlay(overlay)
+            }
+            self?.refreshWhileAnimating(overlay, rect: rect, in: window) { overlay.setCurrent($0) }
+        }
+    }
+
+    private func animatePop(in window: NSWindow,
+                            rect: CGRect,
+                            from current: SwipeBackSnapshot,
+                            revealing previous: SwipeBackSnapshot?) {
+        let previousImage = previous?.size == rect.size ? previous?.image : nil
+        guard let overlay = makeTransitionOverlay(in: window, rect: rect, previous: previousImage, current: current.image) else {
+            return
+        }
+        overlay.setTranslation(0.0, animated: false)
+        DispatchQueue.main.async { [weak self] in
+            guard self?.transitionOverlay === overlay else { return }
+            overlay.setTranslation(overlay.bounds.width, animated: true, duration: 0.3) {
+                self?.removeTransitionOverlay(overlay)
+            }
+            self?.refreshWhileAnimating(overlay, rect: rect, in: window) { overlay.setPrevious($0) }
+        }
+    }
+
+    private func refreshWhileAnimating(_ overlay: SwipeBackOverlayView,
+                                       rect: CGRect,
+                                       in window: NSWindow,
+                                       update: @escaping @MainActor (CGImage?) -> Void) {
+        Task { @MainActor [weak self] in
+            while true {
+                try? await Task.sleep(for: .milliseconds(60))
+                guard self?.transitionOverlay === overlay else { return }
+                update(Self.snapshot(of: rect, in: window))
+            }
+        }
+    }
+
+    private func makeTransitionOverlay(in window: NSWindow,
+                                       rect: CGRect,
+                                       previous: CGImage?,
+                                       current: CGImage?) -> SwipeBackOverlayView? {
+        if let transitionOverlay {
+            removeTransitionOverlay(transitionOverlay)
+        }
+        guard let overlay = Self.addOverlay(in: window, rect: rect, previous: previous, current: current) else {
+            return nil
+        }
+        transitionOverlay = overlay
+        return overlay
+    }
+
+    private func removeTransitionOverlay(_ overlay: SwipeBackOverlayView) {
+        overlay.removeFromSuperview()
+        if transitionOverlay === overlay {
+            transitionOverlay = nil
+        }
     }
 
     private func handleScroll(_ event: NSEvent) -> Bool {
@@ -123,7 +261,9 @@ final class SwipeBackCoordinator {
             if event.phase.contains(.ended) {
                 self.session = nil
                 isConsumingMomentum = true
-                session.end()
+                session.end { [weak self] in
+                    self?.suppressesNextTransition = true
+                }
                 return false
             }
             if event.phase.contains(.cancelled) {
@@ -148,7 +288,15 @@ final class SwipeBackCoordinator {
             guard abs(candidateX) + candidateY >= 6.0 else { return false }
             candidate = nil
             guard candidateX > 0.0, candidateX > candidateY * 1.5,
-                  let session = SwipeBackSession(page: page) else { return false }
+                  let window = page.view?.window else { return false }
+            if let transitionOverlay {
+                removeTransitionOverlay(transitionOverlay)
+            }
+            let previous = container(in: window).flatMap { container -> SwipeBackSnapshot? in
+                container.depth > 0 && container.depth <= container.snapshots.count
+                    ? container.snapshots[container.depth - 1] : nil
+            }
+            guard let session = SwipeBackSession(page: page, previous: previous) else { return false }
             self.session = session
             session.track(delta: candidateX, timestamp: event.timestamp)
             return true
@@ -164,10 +312,7 @@ final class SwipeBackCoordinator {
         guard NSEvent.isSwipeTrackingFromScrollEventsEnabled,
               event.hasPreciseScrollingDeltas,
               let window = event.window,
-              let page = pages.last(where: { page in
-                  guard let view = page.view, view.window === window else { return false }
-                  return view.convert(view.bounds, to: nil).contains(event.locationInWindow)
-              }),
+              let page = topPage(in: window, at: event.locationInWindow),
               !page.isSwipeDisabled,
               page.goBack != nil else { return nil }
         return page
@@ -177,13 +322,26 @@ final class SwipeBackCoordinator {
         event.isDirectionInvertedFromDevice ? event.scrollingDeltaX : -event.scrollingDeltaX
     }
 
-    static func snapshot(of view: NSView) -> CGImage? {
-        guard let contentView = view.window?.contentView else { return nil }
-        let rect = view.convert(view.bounds, to: contentView)
+    static func snapshot(of rect: CGRect, in window: NSWindow) -> CGImage? {
+        guard let contentView = window.contentView else { return nil }
+        let rect = contentView.convert(rect, from: nil)
         guard rect.width > 0.0, rect.height > 0.0,
               let rep = contentView.bitmapImageRepForCachingDisplay(in: rect) else { return nil }
         contentView.cacheDisplay(in: rect, to: rep)
         return rep.cgImage
+    }
+
+    fileprivate static func addOverlay(in window: NSWindow,
+                                       rect: CGRect,
+                                       previous: CGImage?,
+                                       current: CGImage?) -> SwipeBackOverlayView? {
+        guard let contentView = window.contentView,
+              let frameView = contentView.superview else { return nil }
+        let overlay = SwipeBackOverlayView(frame: frameView.convert(rect, from: nil),
+                                           previous: previous,
+                                           current: current)
+        frameView.addSubview(overlay, positioned: .above, relativeTo: contentView)
+        return overlay
     }
 }
 
@@ -196,17 +354,18 @@ private final class SwipeBackSession {
     private var velocity: CGFloat = 0.0
     private var lastTimestamp: TimeInterval?
 
-    init?(page: SwipeBackPage) {
-        guard let view = page.view,
-              let contentView = view.window?.contentView,
-              let frameView = contentView.superview else { return nil }
-        let frame = view.convert(view.bounds, to: frameView)
-        let previous = page.snapshotSize == frame.size ? page.snapshot : nil
+    init?(page: SwipeBackPage, previous: SwipeBackSnapshot?) {
+        guard let view = page.view, let window = view.window else { return nil }
+        let rect = view.convert(view.bounds, to: nil)
+        let previousImage = previous?.size == rect.size ? previous?.image : nil
+        guard let overlay = SwipeBackCoordinator.addOverlay(in: window,
+                                                            rect: rect,
+                                                            previous: previousImage,
+                                                            current: SwipeBackCoordinator.snapshot(of: rect, in: window)) else {
+            return nil
+        }
         self.page = page
-        overlay = SwipeBackOverlayView(frame: frame,
-                                       previous: previous,
-                                       current: SwipeBackCoordinator.snapshot(of: view))
-        frameView.addSubview(overlay, positioned: .above, relativeTo: contentView)
+        self.overlay = overlay
         overlay.setTranslation(0.0, animated: false)
     }
 
@@ -219,7 +378,7 @@ private final class SwipeBackSession {
         overlay.setTranslation(translation, animated: false)
     }
 
-    func end() {
+    func end(willGoBack: @escaping () -> Void) {
         let width = overlay.bounds.width
         let shouldComplete = translation > width * 0.35 || (velocity > 400.0 && translation > 24.0)
         guard shouldComplete else {
@@ -229,6 +388,7 @@ private final class SwipeBackSession {
         let overlay = overlay
         let page = page
         overlay.setTranslation(width, animated: true) {
+            willGoBack()
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) {
@@ -253,7 +413,7 @@ private final class SwipeBackSession {
     }
 }
 
-private final class SwipeBackOverlayView: NSView {
+final class SwipeBackOverlayView: NSView {
 
     private let previousLayer = CALayer()
     private let dimLayer = CALayer()
@@ -297,13 +457,30 @@ private final class SwipeBackOverlayView: NSView {
         frame.contains(point) ? self : nil
     }
 
-    func setTranslation(_ translation: CGFloat, animated: Bool, completion: (() -> Void)? = nil) {
+    func setPrevious(_ image: CGImage?) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        previousLayer.contents = image
+        CATransaction.commit()
+    }
+
+    func setCurrent(_ image: CGImage?) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        currentLayer.contents = image
+        CATransaction.commit()
+    }
+
+    func setTranslation(_ translation: CGFloat,
+                        animated: Bool,
+                        duration: CFTimeInterval = 0.22,
+                        completion: (() -> Void)? = nil) {
         let size = bounds.size
         let progress = size.width > 0.0 ? translation / size.width : 0.0
         CATransaction.begin()
         if animated {
-            CATransaction.setAnimationDuration(0.22)
-            CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+            CATransaction.setAnimationDuration(duration)
+            CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1.0))
         } else {
             CATransaction.setDisableActions(true)
         }
@@ -313,7 +490,7 @@ private final class SwipeBackOverlayView: NSView {
         dimLayer.frame = pageRect
         dimLayer.opacity = Float(0.12 * (1.0 - progress))
         currentLayer.frame = pageRect.offsetBy(dx: translation, dy: 0.0)
-        currentLayer.shadowPath = CGPath(rect: CGRect(origin: .zero, size: size), transform: nil)
+        currentLayer.shadowPath = CGPath(rect: pageRect, transform: nil)
         CATransaction.commit()
     }
 }
