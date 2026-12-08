@@ -11,9 +11,7 @@ struct PhotosAssetCarouselStrip: View {
                     ForEach(Array(photosViewer.allAssets.enumerated()),
                             id: \.element.localIdentifier) { index, asset in
                         Button {
-                            withAnimation(.smooth.speed(2)) {
-                                photosViewer.navigateTo(index: index)
-                            }
+                            photosViewer.navigateTo(index: index)
                         } label: {
                             PhotosCarouselThumbnail(
                                 asset: asset,
@@ -54,9 +52,7 @@ struct PhotosAssetCarouselStripVertical: View {
                     ForEach(Array(photosViewer.allAssets.enumerated()),
                             id: \.element.localIdentifier) { index, asset in
                         Button {
-                            withAnimation(.smooth.speed(2)) {
-                                photosViewer.navigateTo(index: index)
-                            }
+                            photosViewer.navigateTo(index: index)
                         } label: {
                             PhotosCarouselThumbnail(
                                 asset: asset,

@@ -32,6 +32,7 @@ struct PhotosCarouselThumbnail: View {
                 }
             }
             .opacity(isSelected ? 1.0 : 0.6)
+            .animation(.smooth.speed(2), value: isSelected)
             .task(id: asset.localIdentifier) {
                 loadThumbnail()
             }

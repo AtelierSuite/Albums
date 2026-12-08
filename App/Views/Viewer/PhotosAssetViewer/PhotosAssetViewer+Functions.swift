@@ -86,13 +86,56 @@ extension PhotosAssetViewer {
         fitToScreen ? 0.0 : 0.2
     }
 
-    @ViewBuilder
     var imageContent: some View {
+        ViewerSwipePager(currentIndex: photosViewer.currentIndex, hasPrevious: photosViewer.hasPrevious,
+                         hasNext: photosViewer.hasNext, isEnabled: magnification == 1.0,
+                         hitInsets: swipeHitInsets) { index in
+            photosViewer.navigateTo(index: index)
+        } neighbor: { index in
+            if let image = photosViewer.previewImage(at: index) {
+                neighborPreview(image)
+            }
+        } current: {
+            currentContent
+        }
+    }
+
+    @ViewBuilder
+    var currentContent: some View {
         if currentAsset.mediaType == .video {
             videoContent
         } else {
             photoContent
         }
+    }
+
+    func neighborPreview(_ image: PlatformImage) -> some View {
+        Image(platformImage: image)
+            .resizable()
+            .scaledToFit()
+            .clipShape(.rect(cornerRadius: imageCornerRadius))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.top, fitToScreen ? 0.0 : (isLandscape ? 4.0 : 20.0))
+            .padding(.bottom, fitToScreen || isLandscape ? 0.0 : 20.0)
+            .shadow(color: .black.opacity(imageShadowOpacity), radius: 4.0, x: 0.0, y: 4.0)
+    }
+
+    var swipeHitInsets: EdgeInsets {
+        guard !fitToScreen else { return EdgeInsets() }
+        if isLandscape {
+            return EdgeInsets(top: 8.0, leading: 0.0, bottom: 8.0, trailing: 8.0)
+        }
+        return EdgeInsets(top: 20.0, leading: 20.0, bottom: 0.0, trailing: 20.0)
+    }
+
+    var downloadStatusOverlay: some View {
+        ViewerDownloadStatusBadge(isDownloading: photosViewer.isDownloadingDisplayedAsset,
+                                  progress: photosViewer.downloadProgress,
+                                  didFail: photosViewer.didDisplayedAssetDownloadFail)
+    }
+
+    var downloadStatusAlignment: Alignment {
+        currentImage == nil && videoPlayer == nil ? .center : .bottomTrailing
     }
 
     var videoAspectRatio: CGFloat {
@@ -107,7 +150,7 @@ extension PhotosAssetViewer {
                     VideoPlayerView(player: videoPlayer)
                         .aspectRatio(videoAspectRatio, contentMode: .fit)
                         .clipShape(.rect(cornerRadius: imageCornerRadius))
-                } else if let thumbnail {
+                } else if let thumbnail = photosViewer.displayedThumbnail {
                     Image(platformImage: thumbnail)
                         .resizable()
                         .scaledToFit()
@@ -115,6 +158,9 @@ extension PhotosAssetViewer {
                 }
             }
             .shadow(color: .black.opacity(imageShadowOpacity), radius: 4.0, x: 0.0, y: 4.0)
+            .overlay(alignment: downloadStatusAlignment) {
+                downloadStatusOverlay
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.top, fitToScreen ? 0.0 : (isLandscape ? 4.0 : 20.0))
@@ -128,29 +174,27 @@ extension PhotosAssetViewer {
     }
 
     var photoContent: some View {
-        ZStack(alignment: .bottomLeading) {
-            ZStack {
-                if let thumbnail {
-                    Image(platformImage: thumbnail)
-                        .resizable()
-                        .scaledToFit()
-                        .clipShape(.rect(cornerRadius: imageCornerRadius))
-                        .opacity(isFullImageLoaded ? 0 : 1)
-                }
-                if let fullImage, isFullImageLoaded {
-                    Image(platformImage: fullImage)
-                        .resizable()
-                        .scaledToFit()
-                        .clipShape(.rect(cornerRadius: imageCornerRadius))
-                }
+        ZStack {
+            if let thumbnail = photosViewer.displayedThumbnail {
+                Image(platformImage: thumbnail)
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(.rect(cornerRadius: imageCornerRadius))
+                    .opacity(photosViewer.displayedImage == nil ? 1 : 0)
             }
-            .onGeometryChange(for: CGSize.self) { proxy in
-                proxy.size
-            } action: { newSize in
-                photoContainerSize = newSize
+            if let fullImage = photosViewer.displayedImage {
+                Image(platformImage: fullImage)
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(.rect(cornerRadius: imageCornerRadius))
             }
-
-            if showImageSize, magnification == 1.0, let displayedImage = fullImage {
+        }
+        .transaction { $0.animation = nil }
+        .overlay(alignment: downloadStatusAlignment) {
+            downloadStatusOverlay
+        }
+        .overlay(alignment: .bottomLeading) {
+            if showImageSize, magnification == 1.0, let displayedImage = photosViewer.displayedImage {
                 HStack(alignment: .center, spacing: 2.0) {
                     Text(verbatim: "\(Int(displayedImage.size.width * displayedImage.scale))")
                     Text(verbatim: "×")
@@ -165,6 +209,11 @@ extension PhotosAssetViewer {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { newSize in
+            photoContainerSize = newSize
+        }
         .padding(.top, fitToScreen ? 0.0 : (isLandscape ? 4.0 : 20.0))
         .padding(.bottom, fitToScreen || isLandscape ? 0.0 : 20.0)
         .shadow(color: .black.opacity(imageShadowOpacity), radius: 4.0, x: 0.0, y: 4.0)
@@ -199,31 +248,12 @@ extension PhotosAssetViewer {
         #else
         let indexToRestore = photosViewer.currentIndex
         pipManager.start(with: image) { [photosViewer] in
-            if let asset = assetToRestore {
+            if assetToRestore != nil {
                 photosViewer.allAssets = assetsToRestore
-                photosViewer.currentIndex = indexToRestore
-                photosViewer.displayedAsset = asset
+                photosViewer.navigateTo(index: indexToRestore)
             }
         }
         #endif
-    }
-
-    func loadThumbnail() {
-        let manager = PHCachingImageManager.default()
-        let options = PHImageRequestOptions()
-        options.deliveryMode = .opportunistic
-        options.isNetworkAccessAllowed = true
-        let targetSize = CGSize(width: viewSize.width * displayScale,
-                                height: viewSize.height * displayScale)
-
-        manager.requestImage(for: currentAsset, targetSize: targetSize,
-                             contentMode: .aspectFit, options: options) { result, _ in
-            if let result {
-                DispatchQueue.main.async {
-                    self.thumbnail = result
-                }
-            }
-        }
     }
 
     func loadVideoPlayer() {
@@ -266,26 +296,5 @@ extension PhotosAssetViewer {
 
         guard (try? await exportSession.export(to: tempURL, as: .mov)) != nil else { return }
         self.videoExportURL = tempURL
-    }
-
-    func loadFullImage() async {
-        await withCheckedContinuation { continuation in
-            let manager = PHCachingImageManager.default()
-            let options = PHImageRequestOptions()
-            options.deliveryMode = .highQualityFormat
-            options.isNetworkAccessAllowed = true
-            options.isSynchronous = false
-
-            manager.requestImage(for: currentAsset, targetSize: PHImageManagerMaximumSize,
-                                 contentMode: .default, options: options) { result, _ in
-                if let result {
-                    DispatchQueue.main.async {
-                        self.fullImage = result
-                        self.isFullImageLoaded = true
-                    }
-                }
-                continuation.resume()
-            }
-        }
     }
 }
