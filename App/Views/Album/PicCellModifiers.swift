@@ -20,20 +20,3 @@ struct DeferredOverlayModifier<Layer: View>: ViewModifier {
             }
     }
 }
-
-struct PicTransitionSourceModifier: ViewModifier {
-
-    @Environment(ViewerManager.self) private var viewer
-
-    let picID: String
-    let namespace: Namespace.ID
-
-    func body(content: Content) -> some View {
-        if viewer.displayedPicID == picID {
-            content
-                .matchedTransitionSource(id: picID, in: namespace)
-        } else {
-            content
-        }
-    }
-}
