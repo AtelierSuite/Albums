@@ -119,7 +119,7 @@ struct PicsGrid<Content: View>: View {
             .onTapGesture {
                 onSelect(pic)
             }
-            .modifier(PicTransitionSourceModifier(picID: pic.id, namespace: namespace))
+            .matchedTransitionSource(id: pic.id, in: namespace)
     }
 
     func picCellBase(for pic: Pic, maintainsAspectRatio: Bool) -> some View {
