@@ -45,31 +45,18 @@ extension PicViewer {
         fitToScreen ? 0.0 : 0.2
     }
 
-    @ViewBuilder
     var imageContent: some View {
-        ZStack {
-            if swipeOffset > 0.0,
-               let previousImage = viewer.previewImage(at: viewer.currentIndex - 1) {
-                neighborPreview(previousImage, at: viewer.currentIndex - 1)
-                    .offset(x: swipeOffset - swipeSlideDistance)
+        ViewerSwipePager(currentIndex: viewer.currentIndex, hasPrevious: viewer.hasPrevious,
+                         hasNext: viewer.hasNext, isEnabled: magnification == 1.0,
+                         hitInsets: swipeHitInsets) { index in
+            viewer.navigateTo(index: index)
+        } neighbor: { index in
+            if let image = viewer.previewImage(at: index) {
+                neighborPreview(image, at: index)
             }
-            if swipeOffset < 0.0,
-               let nextImage = viewer.previewImage(at: viewer.currentIndex + 1) {
-                neighborPreview(nextImage, at: viewer.currentIndex + 1)
-                    .offset(x: swipeOffset + swipeSlideDistance)
-            }
+        } current: {
             currentContent
-                .offset(x: swipeOffset)
         }
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.width
-        } action: { newWidth in
-            swipeContentWidth = newWidth
-        }
-        .contentShape(SwipeHitShape(insets: swipeHitInsets))
-        .gesture(HorizontalSwipeGesture(isEnabled: magnification == 1.0, onChanged: trackSwipe) { translation, predicted, velocity in
-            endSwipeTracking(translation: translation, predictedTranslation: predicted, velocity: velocity)
-        })
     }
 
     @ViewBuilder
@@ -102,133 +89,10 @@ extension PicViewer {
         return EdgeInsets(top: 20.0, leading: 20.0, bottom: 0.0, trailing: 20.0)
     }
 
-    var swipeSlideDistance: CGFloat {
-        max(swipeContentWidth, 1.0) + 32.0
-    }
-
-    func trackSwipe(translation: CGFloat) {
-        guard magnification == 1.0 else { return }
-        if !isSwipeTracking {
-            finalizePendingSwipe()
-            swipeBase = swipeOffset
-            isSwipeTracking = true
-        }
-        var offset = swipeBase + translation
-        if swipeBase == 0.0,
-           (!viewer.hasPrevious && offset > 0.0) || (!viewer.hasNext && offset < 0.0) {
-            offset /= 3.0
-        }
-        swipeOffset = offset
-    }
-
-    func endSwipeTracking(translation: CGFloat, predictedTranslation: CGFloat, velocity: CGFloat) {
-        guard isSwipeTracking else { return }
-        isSwipeTracking = false
-        endSwipe(predictedOffset: swipeOffset + (predictedTranslation - translation), velocity: velocity)
-    }
-
-    func endSwipe(predictedOffset: CGFloat, velocity: CGFloat) {
-        let threshold = swipeSlideDistance / 3.0
-        if predictedOffset < -threshold, viewer.hasNext {
-            commitSwipe(destination: -swipeSlideDistance, target: viewer.currentIndex + 1, velocity: velocity)
-        } else if predictedOffset > threshold, viewer.hasPrevious {
-            commitSwipe(destination: swipeSlideDistance, target: viewer.currentIndex - 1, velocity: velocity)
-        } else {
-            animateSwipe(to: 0.0, velocity: velocity)
-        }
-    }
-
-    func commitSwipe(destination: CGFloat, target: Int, velocity: CGFloat) {
-        // Slide to the off-screen target immediately so the spring starts the moment the finger
-        // lifts. The index swap is deferred to finalizePendingSwipe, which runs either when this
-        // animation completes or as soon as the next drag begins, so rapid swipes never act on a
-        // stale index.
-        pendingSwipeTarget = target
-        animateSwipe(to: destination, velocity: velocity) {
-            finalizePendingSwipe()
-        }
-    }
-
-    func finalizePendingSwipe() {
-        guard let target = pendingSwipeTarget else { return }
-        pendingSwipeTarget = nil
-        let advancing = target > viewer.currentIndex
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            viewer.navigateTo(index: target)
-            swipeOffset += advancing ? swipeSlideDistance : -swipeSlideDistance
-        }
-    }
-
-    func animateSwipe(to destination: CGFloat, velocity: CGFloat, completion: (() -> Void)? = nil) {
-        let distance = destination - swipeOffset
-        // interpolatingSpring expects initialVelocity normalized as a fraction of the
-        // remaining distance per second, so the gesture velocity carries into the animation
-        let initialVelocity = abs(distance) > 0.1 ? velocity / distance : 0.0
-        withAnimation(.interpolatingSpring(stiffness: 280.0, damping: 30.0,
-                                           initialVelocity: initialVelocity)) {
-            swipeOffset = destination
-        } completion: {
-            completion?()
-        }
-    }
-
-    /// Bottom-trailing indicator shared by photo and video content: a progress ring or spinner while
-    /// the original is downloading from iCloud, or a tappable error badge if the download failed.
-    @ViewBuilder
     var downloadStatusOverlay: some View {
-        if viewer.didDisplayedOriginalDownloadFail {
-            Button {
-                showDownloadFailedPopover = true
-            } label: {
-                Image(systemName: "exclamationmark.circle.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, .orange)
-                    .frame(width: 20.0, height: 20.0)
-                    .shadow(color: .black.opacity(0.4), radius: 2.0)
-                    .padding(8.0)
-            }
-            .buttonStyle(.plain)
-            .transition(.opacity)
-            .popover(isPresented: $showDownloadFailedPopover) {
-                VStack(alignment: .leading, spacing: 8.0) {
-                    Label("Shared.OriginalUnavailable.Title", systemImage: "exclamationmark.circle")
-                        .font(.headline)
-                    Text("Shared.OriginalUnavailable.Description")
-                        .font(.subheadline)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(width: 260.0, alignment: .leading)
-                .padding()
-                .presentationCompactAdaptation(.popover)
-            }
-        } else if viewer.isDownloadingDisplayedOriginal {
-            Group {
-                if let progress = viewer.downloadProgress {
-                    ZStack {
-                        Circle()
-                            .stroke(.white.opacity(0.35), lineWidth: 2.5)
-                        Circle()
-                            .trim(from: 0, to: progress)
-                            .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                    }
-                    .animation(.smooth, value: progress)
-                } else {
-                    ProgressView()
-                        .controlSize(.small)
-                        .tint(.white)
-                }
-            }
-            .frame(width: 20.0, height: 20.0)
-            .shadow(color: .black.opacity(0.4), radius: 2.0)
-            .padding(8.0)
-            .transition(.opacity)
-        }
+        ViewerDownloadStatusBadge(isDownloading: viewer.isDownloadingDisplayedOriginal,
+                                  progress: viewer.downloadProgress,
+                                  didFail: viewer.didDisplayedOriginalDownloadFail)
     }
 
     var downloadStatusAlignment: Alignment {
@@ -412,17 +276,5 @@ extension PicViewer {
         Task {
             await navigation.showInAlbum(picID: pic.id, albumID: albumID, libraryID: libraryID)
         }
-    }
-}
-
-private struct SwipeHitShape: Shape {
-
-    var insets: EdgeInsets
-
-    func path(in rect: CGRect) -> Path {
-        Path(CGRect(x: rect.minX - insets.leading,
-                    y: rect.minY - insets.top,
-                    width: rect.width + insets.leading + insets.trailing,
-                    height: rect.height + insets.top + insets.bottom))
     }
 }

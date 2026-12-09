@@ -5,6 +5,19 @@
 - Never comment to explain *what* the code does, restate logic, or justify a
   design choice. No multi-line blocks, no doc comments.
 
+# Viewers
+
+- The pic viewer (`App/Views/Viewer/PicViewer`, `ViewerManager`) and the
+  Photos viewer (`App/Views/Viewer/PhotosAssetViewer`, `PhotosViewerManager`)
+  must stay in sync. Any fix or behavior change to one (gestures, swipe
+  navigation, zoom, layout, background, toolbar, carousel, loading and
+  download indicators) must be applied to the other in the same change,
+  unless it depends on something only one of them supports (e.g. rename,
+  pin, rotate/flip, Show in Album for pics).
+- Put behavior both viewers need in shared views under `App/Views/Viewer`
+  (e.g. `ViewerSwipePager`, `ViewerDownloadStatusBadge`,
+  `ViewerImmersiveBackground`) instead of duplicating it.
+
 # Concurrency
 
 - Respect Swift 6 strict concurrency. Code must compile cleanly under the

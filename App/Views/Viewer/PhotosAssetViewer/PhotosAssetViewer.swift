@@ -5,7 +5,6 @@ import SwiftUI
 
 struct PhotosAssetViewer: View {
 
-    @Environment(\.colorScheme) var colorScheme
     @Environment(\.verticalSizeClass) var verticalSizeClass
     @Environment(PhotosViewerManager.self) var photosViewer
     @EnvironmentObject var navigation: NavigationManager
@@ -24,14 +23,10 @@ struct PhotosAssetViewer: View {
 
     @Environment(\.displayScale) var displayScale
 
-    @State var thumbnail: PlatformImage?
-    @State var fullImage: PlatformImage?
-    @State var isFullImageLoaded: Bool = false
     @State var showImageSize: Bool = true
     @State var magnification: CGFloat = 1.0
     @State var photoContainerSize: CGSize = .zero
     @State var viewport: CGRect = .zero
-    @State var viewSize: CGSize = .zero
     @State var videoPlayer: AVPlayer?
     @State var videoExportURL: URL?
 
@@ -44,7 +39,7 @@ struct PhotosAssetViewer: View {
     }
 
     var currentImage: PlatformImage? {
-        fullImage ?? thumbnail
+        photosViewer.displayedImage ?? photosViewer.displayedThumbnail
     }
 
     var shareImage: Image {
@@ -69,21 +64,19 @@ struct PhotosAssetViewer: View {
         .onGeometryChange(for: CGSize.self) { proxy in
             proxy.size
         } action: { newSize in
-            viewSize = newSize
+            guard newSize.width > 0.0, newSize.height > 0.0 else { return }
+            photosViewer.previewTargetSize = CGSize(width: newSize.width * displayScale,
+                                                    height: newSize.height * displayScale)
+        }
+        .background {
+            SwipeBackGestureDisabler()
+                .frame(width: 0.0, height: 0.0)
         }
         .background {
             switch backgroundType {
             case .immersive:
                 if let backgroundImage = currentImage {
-                    Image(platformImage: backgroundImage)
-                        .resizable()
-                        .scaledToFill()
-                        .blur(radius: 40)
-                        .overlay {
-                            Color(colorScheme == .dark ? .black : .white)
-                                .opacity(0.3)
-                        }
-                        .ignoresSafeArea()
+                    ViewerImmersiveBackground(image: backgroundImage)
                 }
             case .followSystem:
                 Color(uiColor: .systemBackground)
@@ -138,17 +131,13 @@ struct PhotosAssetViewer: View {
             showImageSize = showResolutionByDefault
         }
         .task(id: currentAsset.localIdentifier) {
-            isFullImageLoaded = false
+            photosViewer.loadIfNeeded(currentAsset)
             videoPlayer?.pause()
             videoPlayer = nil
             videoExportURL = nil
             if currentAsset.mediaType == .video {
-                loadThumbnail()
                 loadVideoPlayer()
                 await exportVideoForSharing()
-            } else {
-                loadThumbnail()
-                await loadFullImage()
             }
         }
     }

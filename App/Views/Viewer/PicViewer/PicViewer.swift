@@ -4,7 +4,6 @@ import SwiftUI
 
 struct PicViewer: View {
 
-    @Environment(\.colorScheme) var colorScheme
     @Environment(\.verticalSizeClass) var verticalSizeClass
     @Environment(\.dismiss) var dismiss
     @Environment(ViewerManager.self) var viewer
@@ -26,7 +25,6 @@ struct PicViewer: View {
     @State var magnification: CGFloat = 1.0
     @State var containingAlbumName: String?
     @State var showImageSize: Bool = true
-    @State var showDownloadFailedPopover: Bool = false
     @State var isRenamePicPresented: Bool = false
     @State var isConfirmingDeletePic: Bool = false
     @State var isInfoPresented: Bool = false
@@ -35,11 +33,6 @@ struct PicViewer: View {
     @State var displayedPicName: String = ""
     @State var isDisplayedPicPinned: Bool = false
     @State var videoResolution: CGSize?
-    @State var swipeOffset: CGFloat = 0.0
-    @State var swipeBase: CGFloat = 0.0
-    @State var isSwipeTracking: Bool = false
-    @State var swipeContentWidth: CGFloat = 0.0
-    @State var pendingSwipeTarget: Int?
     @State var photoContainerSize: CGSize = .zero
     @State var viewport: CGRect = .zero
 
@@ -72,30 +65,7 @@ struct PicViewer: View {
             switch backgroundType {
             case .immersive:
                 if let backgroundImage = currentImage {
-                    Canvas { [edit = displayedOrientationEdit.normalized] context, size in
-                        context.addFilter(.blur(radius: 40))
-                        context.addFilter(.brightness(colorScheme == .dark ? -0.5 : 0.1))
-                        let image = Image(platformImage: backgroundImage)
-                        let imageSize = backgroundImage.size
-                        let drawnSize = edit.swapsDimensions
-                            ? CGSize(width: imageSize.height, height: imageSize.width) : imageSize
-                        let scaleX = size.width / drawnSize.width
-                        let scaleY = size.height / drawnSize.height
-                        let scale = max(scaleX, scaleY)
-                        let drawWidth = imageSize.width * scale
-                        let drawHeight = imageSize.height * scale
-                        context.translateBy(x: size.width / 2, y: size.height / 2)
-                        context.scaleBy(x: edit.isMirrored ? -1.0 : 1.0, y: 1.0)
-                        context.rotate(by: .degrees(Double(edit.quarterTurns) * -90.0))
-                        let drawRect = CGRect(
-                            x: -drawWidth / 2,
-                            y: -drawHeight / 2,
-                            width: drawWidth,
-                            height: drawHeight
-                        )
-                        context.draw(image, in: drawRect)
-                    }
-                    .ignoresSafeArea()
+                    ViewerImmersiveBackground(image: backgroundImage, orientationEdit: displayedOrientationEdit)
                 }
             case .followSystem:
                 Color(uiColor: .systemBackground)
