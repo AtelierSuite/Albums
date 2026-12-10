@@ -119,7 +119,7 @@ extension AlbumEntity: IndexedEntity {}
 
 struct PicEntityQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [PicEntity] {
-        guard !AppLock.isEnabled else { return [] }
+        try AppLock.ensureUnlocked()
         let libraries = await LibraryEntity.orderedLibraries()
         var remaining = Set(identifiers)
         var found: [String: PicEntity] = [:]
@@ -140,7 +140,8 @@ struct PicEntityQuery: EntityStringQuery {
 
     func entities(matching string: String) async throws -> [PicEntity] {
         let query = string.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !AppLock.isEnabled, !query.isEmpty else { return [] }
+        try AppLock.ensureUnlocked()
+        guard !query.isEmpty else { return [] }
         var entities: [PicEntity] = []
         for library in await LibraryEntity.orderedLibraries() {
             guard let results = try? await DataActor.instance(for: library.id)
