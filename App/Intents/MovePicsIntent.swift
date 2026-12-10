@@ -20,7 +20,7 @@ struct MovePicsIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ReturnsValue<[PicEntity]> & ProvidesDialog {
         try AppLock.ensureUnlocked()
-        _ = try await album.resolvedAlbum()
+        let destination = try await album.resolvedAlbum()
         let dataActor = DataActor.instance(for: album.libraryID)
         guard pics.allSatisfy({ $0.libraryID == album.libraryID }) else { throw IntentError.picsInOtherLibrary }
         let existingIDs = try await dataActor.pics(withIDs: pics.map(\.id)).map(\.id)
@@ -29,7 +29,7 @@ struct MovePicsIntent: AppIntent {
         let moved = try await PicEntityQuery().entities(for: existingIDs)
         return .result(
             value: moved,
-            dialog: IntentDialog(LocalizedStringResource("MovePics.Result.\(moved.count)-\(album.name)",
+            dialog: IntentDialog(LocalizedStringResource("MovePics.Result.\(moved.count)-\(destination.name)",
                                                          table: "Intents"))
         )
     }
