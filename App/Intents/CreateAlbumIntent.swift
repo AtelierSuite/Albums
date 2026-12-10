@@ -29,6 +29,7 @@ struct CreateAlbumIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<AlbumEntity> & ProvidesDialog {
+        try AppLock.ensureUnlocked()
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else { throw IntentError.emptyAlbumName }
         let libraryID: String

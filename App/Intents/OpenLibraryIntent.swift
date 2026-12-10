@@ -22,6 +22,7 @@ struct OpenLibraryIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        try AppLock.ensureUnlocked()
         guard await LibrariesActor.shared.library(for: library.id) != nil else {
             throw IntentError.libraryNotFound
         }

@@ -10,6 +10,7 @@ extension AlbumEntity {
     }
 
     func resolvedAlbum() async throws -> Album {
+        try AppLock.ensureUnlocked()
         guard await LibrariesActor.shared.library(for: libraryID) != nil else {
             throw IntentError.libraryNotFound
         }
@@ -22,6 +23,7 @@ extension AlbumEntity {
 
 struct AlbumEntityQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [AlbumEntity] {
+        try AppLock.ensureUnlocked()
         let libraries = await LibraryEntity.orderedLibraries()
         var entities: [AlbumEntity] = []
         for identifier in identifiers {
@@ -40,6 +42,7 @@ struct AlbumEntityQuery: EntityStringQuery {
     }
 
     func suggestedEntities() async throws -> [AlbumEntity] {
+        try AppLock.ensureUnlocked()
         let libraries = await LibraryEntity.orderedLibraries()
         var entities: [AlbumEntity] = []
         for library in libraries {

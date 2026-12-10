@@ -31,6 +31,7 @@ struct SaveImagesIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
+        try AppLock.ensureUnlocked()
         _ = try await album.resolvedAlbum()
         guard let library = await LibrariesActor.shared.library(for: album.libraryID) else {
             throw IntentError.libraryNotFound
