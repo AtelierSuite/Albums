@@ -7,8 +7,19 @@ struct AlbumEntity: AppEntity {
 
     let id: String
     let libraryID: String
-    let name: String
+
+    @Property(title: LocalizedStringResource("Property.AlbumName", table: "Intents"))
+    var name: String
+
+    @Property(title: LocalizedStringResource("Property.AlbumLibrary", table: "Intents"))
     var libraryName: String?
+
+    init(id: String, libraryID: String, name: String, libraryName: String? = nil) {
+        self.id = id
+        self.libraryID = libraryID
+        self.name = name
+        self.libraryName = libraryName
+    }
 
     var displayRepresentation: DisplayRepresentation {
         if let libraryName {

@@ -18,6 +18,7 @@ public struct SpotlightPicRow: Sendable {
     public let mediaType: MediaType
     public let duration: Double?
     public let thumbnailSize: Int
+    public let isPinned: Bool
 }
 
 extension DataActor {
@@ -46,11 +47,12 @@ extension DataActor {
     public func spotlightPicRows() -> [SpotlightPicRow] {
         let statement = """
             SELECT id, name, containing_album_id, date_added, media_type, duration,
-                   IFNULL(length(thumbnail_data), 0) FROM pics WHERE date_deleted IS NULL
+                   IFNULL(length(thumbnail_data), 0), pinned_at IS NOT NULL
+            FROM pics WHERE date_deleted IS NULL
             """
         guard let rows = try? database.safeRows(statement) else { return [] }
         return rows.compactMap { row in
-            guard row.count == 7, let id = row[0] as? String else { return nil }
+            guard row.count == 8, let id = row[0] as? String else { return nil }
             return SpotlightPicRow(
                 id: id,
                 name: row[1] as? String ?? "",
@@ -58,7 +60,8 @@ extension DataActor {
                 dateAdded: Date(timeIntervalSince1970: Self.spotlightDouble(row[3]) ?? 0),
                 mediaType: MediaType(rawValue: Int(row[4] as? Int64 ?? 0)) ?? .pic,
                 duration: Self.spotlightDouble(row[5]),
-                thumbnailSize: Int(row[6] as? Int64 ?? 0)
+                thumbnailSize: Int(row[6] as? Int64 ?? 0),
+                isPinned: (row[7] as? Int64 ?? 0) != 0
             )
         }
     }
