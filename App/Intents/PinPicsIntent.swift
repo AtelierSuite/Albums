@@ -30,18 +30,20 @@ struct PinPicsIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<[PicEntity]> & ProvidesDialog {
         try AppLock.ensureUnlocked()
         var updatedIDs: [String] = []
+        var changedCount = 0
         for (libraryID, entities) in Dictionary(grouping: pics, by: \.libraryID) {
             guard await LibrariesActor.shared.library(for: libraryID) != nil else { continue }
             let dataActor = DataActor.instance(for: libraryID)
-            let existingIDs = try await dataActor.pics(withIDs: entities.map(\.id)).map(\.id)
-            await dataActor.setPinned(pinned, forPicsWithIDs: existingIDs)
-            updatedIDs += existingIDs
+            let existing = try await dataActor.pics(withIDs: entities.map(\.id))
+            changedCount += existing.filter { $0.isPinned != pinned }.count
+            await dataActor.setPinned(pinned, forPicsWithIDs: existing.map(\.id))
+            updatedIDs += existing.map(\.id)
         }
         guard !updatedIDs.isEmpty else { throw IntentError.picNotFound }
         let updated = try await PicEntityQuery().entities(for: updatedIDs)
         let dialog = pinned
-            ? LocalizedStringResource("PinPics.Result.Pinned.\(updated.count)", table: "Intents")
-            : LocalizedStringResource("PinPics.Result.Unpinned.\(updated.count)", table: "Intents")
+            ? LocalizedStringResource("PinPics.Result.Pinned.\(changedCount)", table: "Intents")
+            : LocalizedStringResource("PinPics.Result.Unpinned.\(changedCount)", table: "Intents")
         return .result(value: updated, dialog: IntentDialog(dialog))
     }
 }
