@@ -981,6 +981,88 @@
         }
       }
     },
+    "List albums" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List albums"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alben auflisten"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムを一覧表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앨범 나열"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列出相册"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列出相簿"
+          }
+        }
+      }
+    },
+    "List albums in ${library}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List albums in ${library}"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alben in ${library} auflisten"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${library}のアルバムを一覧表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${library}의 앨범 나열"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列出 ${library} 中的相册"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列出 ${library} 中的相簿"
+          }
+        }
+      }
+    },
     "List pics in ${album}" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1059,6 +1141,88 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "列出 ${library} 中不在相簿裡的圖片"
+          }
+        }
+      }
+    },
+    "ListAlbums.Description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lists the albums in the Albums app’s private library, including albums inside other albums, so pics can be moved into the right one."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listet die Alben in der privaten Mediathek der Albums-App auf, auch Alben in anderen Alben, damit Bilder ins passende Album bewegt werden können."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumsアプリのプライベートライブラリにあるアルバムを、ほかのアルバム内のアルバムも含めて一覧表示します。画像を適切なアルバムに移動するときに使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 앨범 안의 앨범을 포함하여 Albums 앱의 비공개 보관함에 있는 앨범을 나열하여 사진을 알맞은 앨범으로 이동할 수 있게 합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列出 Albums App 私人图库中的相册（包括其他相册中的相册），以便将图片移到合适的相册。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列出 Albums App 私人圖庫中的相簿（包括其他相簿中的相簿），以便將圖片移到合適的相簿。"
+          }
+        }
+      }
+    },
+    "ListAlbums.Title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List Albums"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alben auflisten"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムを一覧表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앨범 나열"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列出相册"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列出相簿"
           }
         }
       }
@@ -2413,6 +2577,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要傳回的最大圖片數量，最新的在前。"
+          }
+        }
+      }
+    },
+    "Parameter.ListAlbumsLibrary.Description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The library whose albums to list. Leave empty to list the albums in every library."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Mediathek, deren Alben aufgelistet werden. Leer lassen, um die Alben aller Mediatheken aufzulisten."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムを一覧表示するライブラリ。空にすると、すべてのライブラリのアルバムを一覧表示します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앨범을 나열할 보관함입니다. 비워 두면 모든 보관함의 앨범을 나열합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要列出其相册的图库。留空则列出所有图库中的相册。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要列出其相簿的圖庫。留空則列出所有圖庫中的相簿。"
           }
         }
       }

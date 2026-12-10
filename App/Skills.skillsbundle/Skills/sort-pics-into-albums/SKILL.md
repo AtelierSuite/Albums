@@ -10,10 +10,11 @@ description: Sort, organize, file or clean up pics in Albums by moving them into
    get the pics that aren't in any album. If they name an album, or one is on
    screen, list that album's pics instead. If they mean the pics on screen,
    use those.
-2. Look at the albums the library already has before deciding anything.
-   Prefer putting each pic into an existing album whose name fits it. Pics and
-   albums are in a library, and a pic can only move to an album in its own
-   library.
+2. Use the List Albums tool for the pics' library to see the albums it
+   already has before deciding anything. Albums can be inside other albums,
+   and any of them can be a destination. Prefer putting each pic into an
+   existing album whose name fits it. A pic can only move to an album in its
+   own library.
 3. Group the pics by subject, using what each pic shows and its name.
    Generated file names such as dates or camera numbers say nothing about the
    subject, so don't sort by them.
@@ -24,9 +25,11 @@ description: Sort, organize, file or clean up pics in Albums by moving them into
    they are unless the user decides.
 5. Create only the new albums the user agreed to, with the Create Album tool,
    using short names in the user's language that match the style of their
-   existing album names.
+   existing album names. Never create an album whose name List Albums already
+   shows in that library.
 6. Move each group with one call to the Move Pics to Album tool per
-   destination album.
+   destination album. Moving a pic unpins it, so mention that in the plan if
+   any of the pics are pinned.
 7. Finish by saying how many pics went to each album and how many were left
    unsorted.
 

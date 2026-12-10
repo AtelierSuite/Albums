@@ -32,3 +32,6 @@ extension RenamePicIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)
 extension PinPicsIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ListAlbumsIntent: ToolIntent {}
