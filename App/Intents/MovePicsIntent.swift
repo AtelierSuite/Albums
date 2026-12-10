@@ -22,8 +22,8 @@ struct MovePicsIntent: AppIntent {
         try AppLock.ensureUnlocked()
         _ = try await album.resolvedAlbum()
         let dataActor = DataActor.instance(for: album.libraryID)
-        let picIDs = pics.filter { $0.libraryID == album.libraryID }.map(\.id)
-        let existingIDs = try await dataActor.pics(withIDs: picIDs).map(\.id)
+        guard pics.allSatisfy({ $0.libraryID == album.libraryID }) else { throw IntentError.picsInOtherLibrary }
+        let existingIDs = try await dataActor.pics(withIDs: pics.map(\.id)).map(\.id)
         guard !existingIDs.isEmpty else { throw IntentError.picNotFound }
         await dataActor.addPics(withIDs: existingIDs, toAlbumWithID: album.id)
         let moved = try await PicEntityQuery().entities(for: existingIDs)

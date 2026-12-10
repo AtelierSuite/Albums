@@ -696,6 +696,47 @@
         }
       }
     },
+    "Error.PicsInOtherLibrary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pics can only be moved to an album in their own library. Nothing was moved."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilder können nur in ein Album ihrer eigenen Mediathek bewegt werden. Es wurde nichts bewegt."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像は同じライブラリ内のアルバムにしか移動できません。何も移動されませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진은 같은 보관함의 앨범으로만 이동할 수 있습니다. 아무것도 이동되지 않았습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片只能移到其所在图库中的相册。未移动任何图片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖片只能移到其所在圖庫中的相簿。未移動任何圖片。"
+          }
+        }
+      }
+    },
     "Get ${limit} pics from ${album}" : {
       "localizations" : {
         "de" : {
