@@ -83,22 +83,6 @@ struct PicEntity: IndexedEntity {
         }
         return pic
     }
-
-    func intentFile() async throws -> IntentFile {
-        if isVideo {
-            guard let url = await PicOriginalExporter.videoFileURL(forPicID: id, name: name, in: libraryID) else {
-                throw IntentError.picNotFound
-            }
-            return IntentFile(fileURL: url, filename: url.lastPathComponent, type: UTType(filenameExtension: url.pathExtension))
-        }
-        guard let data = await PicOriginalExporter.imageData(forPicID: id, in: libraryID) else {
-            throw IntentError.picNotFound
-        }
-        let fileExtension = PicOriginalExporter.imageFileExtension(for: data)
-        return IntentFile(data: data,
-                          filename: "\(PicOriginalExporter.filenameStem(from: name)).\(fileExtension)",
-                          type: UTType(filenameExtension: fileExtension))
-    }
 }
 
 extension PicEntity: Transferable {
