@@ -16,12 +16,6 @@ extension CreateAlbumIntent: ToolIntent {}
 extension SaveImagesIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)
-extension GetPicsIntent: ToolIntent {}
-
-@available(iOS 27.3, macOS 27.3, *)
-extension GetRandomPicIntent: ToolIntent {}
-
-@available(iOS 27.3, macOS 27.3, *)
 extension ListPicsIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)
