@@ -144,9 +144,10 @@ struct PicEntityQuery: EntityStringQuery {
         guard !query.isEmpty else { return [] }
         var entities: [PicEntity] = []
         for library in await LibraryEntity.orderedLibraries() {
-            guard let results = try? await DataActor.instance(for: library.id)
-                .searchLibrary(matching: query, albumLimit: 1, picLimit: 50) else { continue }
-            entities += results.pics.map { pic in
+            let dataActor = DataActor.instance(for: library.id)
+            guard let results = try? await dataActor.searchLibrary(matching: query, albumLimit: 1, picLimit: 50),
+                  let pics = try? await dataActor.pics(withIDs: results.pics.map(\.id)) else { continue }
+            entities += pics.map { pic in
                 PicEntity(pic: pic, libraryID: library.id,
                           albumName: pic.containingAlbumID.flatMap { results.albumNames[$0] })
             }
