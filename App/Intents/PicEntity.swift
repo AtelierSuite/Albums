@@ -71,7 +71,7 @@ struct PicEntity: IndexedEntity {
         guard await LibrariesActor.shared.library(for: libraryID) != nil else {
             throw IntentError.libraryNotFound
         }
-        guard let pic = await DataActor.instance(for: libraryID).pic(forID: id), pic.dateDeleted == nil else {
+        guard let pic = try await DataActor.instance(for: libraryID).pics(withIDs: [id]).first else {
             throw IntentError.picNotFound
         }
         return pic
@@ -97,6 +97,7 @@ struct PicEntity: IndexedEntity {
 extension PicEntity: Transferable {
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .image) { entity in
+            _ = try await entity.resolvedPic()
             guard let url = await PicOriginalExporter.imageFileURL(forPicID: entity.id, name: entity.name,
                                                                    in: entity.libraryID) else {
                 throw PicExportError.unavailable
@@ -105,6 +106,7 @@ extension PicEntity: Transferable {
         }
         .exportingCondition { !$0.isVideo }
         FileRepresentation(exportedContentType: .movie) { entity in
+            _ = try await entity.resolvedPic()
             guard let url = await PicOriginalExporter.videoFileURL(forPicID: entity.id, name: entity.name,
                                                                    in: entity.libraryID) else {
                 throw PicExportError.unavailable
