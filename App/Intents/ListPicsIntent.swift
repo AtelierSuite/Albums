@@ -52,10 +52,13 @@ struct ListPicsIntent: AppIntent {
                 throw IntentError.libraryNotFound
             }
         }
+        let libraries = await LibrariesActor.shared.allLibraries()
+        let libraryName = libraries.first { $0.id == libraryID }
+            .flatMap { PicEntity.libraryName(for: $0, among: libraries.count) }
         let dataActor = DataActor.instance(for: libraryID)
         let skeletons = try await dataActor.picSkeletons(in: model, order: .reverse, limit: limit, offset: 0)
         let pics = try await dataActor.pics(withIDs: skeletons.map(\.id))
         guard !pics.isEmpty else { throw IntentError.noPics }
-        return .result(value: pics.map { PicEntity(pic: $0, libraryID: libraryID, albumName: model?.name) })
+        return .result(value: pics.map { PicEntity(pic: $0, libraryID: libraryID, albumName: model?.name, libraryName: libraryName) })
     }
 }

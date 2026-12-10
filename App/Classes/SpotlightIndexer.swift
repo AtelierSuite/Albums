@@ -185,14 +185,15 @@ actor SpotlightIndexer {
             return SpotlightEntry(
                 id: SpotlightItemID(kind: .pic, libraryID: library.id, itemID: pic.id),
                 signature: signature([pic.name, itemContext, String(pic.thumbnailSize),
-                                      String(pic.mediaType.rawValue), String(pic.isPinned)]),
+                                      String(pic.mediaType.rawValue), String(pic.isPinned),
+                                      entityLibraryName ?? ""]),
                 name: pic.name, context: itemContext,
                 contentType: pic.mediaType == .video ? .movie : .image,
                 date: pic.dateAdded, duration: pic.duration,
                 picEntity: PicEntity(id: pic.id, libraryID: library.id, name: pic.name,
                                      albumID: pic.albumID, albumName: pic.albumID.flatMap { albumNames[$0] },
                                      isVideo: pic.mediaType == .video, dateAdded: pic.dateAdded,
-                                     isPinned: pic.isPinned)
+                                     isPinned: pic.isPinned, libraryName: entityLibraryName)
             )
         }
         return albumEntries + picEntries

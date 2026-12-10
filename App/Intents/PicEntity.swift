@@ -16,6 +16,7 @@ struct PicEntity: IndexedEntity {
     let albumID: String?
     let isVideo: Bool
     let thumbnailData: Data?
+    let libraryName: String?
 
     @Property(title: LocalizedStringResource("Property.PicName", table: "Intents"), indexingKey: \.displayName)
     var name: String
@@ -30,31 +31,37 @@ struct PicEntity: IndexedEntity {
     var isPinned: Bool
 
     init(id: String, libraryID: String, name: String, albumID: String?, albumName: String?,
-         isVideo: Bool, dateAdded: Date, isPinned: Bool, thumbnailData: Data? = nil) {
+         isVideo: Bool, dateAdded: Date, isPinned: Bool, thumbnailData: Data? = nil, libraryName: String? = nil) {
         self.id = id
         self.libraryID = libraryID
         self.albumID = albumID
         self.isVideo = isVideo
         self.thumbnailData = thumbnailData
+        self.libraryName = libraryName
         self.name = name
         self.albumName = albumName
         self.dateAdded = dateAdded
         self.isPinned = isPinned
     }
 
-    init(pic: Pic, libraryID: String, albumName: String?) {
+    init(pic: Pic, libraryID: String, albumName: String?, libraryName: String? = nil) {
         self.init(id: pic.id, libraryID: libraryID, name: pic.name,
                   albumID: pic.containingAlbumID, albumName: albumName,
                   isVideo: pic.isVideo, dateAdded: pic.dateAdded, isPinned: pic.isPinned,
-                  thumbnailData: pic.thumbnailData)
+                  thumbnailData: pic.thumbnailData, libraryName: libraryName)
+    }
+
+    static func libraryName(for library: PicLibrary, among libraryCount: Int) -> String? {
+        libraryCount > 1 ? LibraryEntity.displayName(for: library.name) : nil
     }
 
     var displayRepresentation: DisplayRepresentation {
         let image = thumbnailData.map { DisplayRepresentation.Image(data: $0) }
-        if let albumName {
-            return DisplayRepresentation(title: "\(name)", subtitle: "\(albumName)", image: image)
+        let subtitle = [albumName, libraryName].compactMap { $0 }.joined(separator: " · ")
+        if subtitle.isEmpty {
+            return DisplayRepresentation(title: "\(name)", image: image)
         }
-        return DisplayRepresentation(title: "\(name)", image: image)
+        return DisplayRepresentation(title: "\(name)", subtitle: "\(subtitle)", image: image)
     }
 
     var attributeSet: CSSearchableItemAttributeSet {
@@ -133,7 +140,8 @@ struct PicEntityQuery: EntityStringQuery {
                 if let albumID = pic.containingAlbumID {
                     albumName = await dataActor.album(for: albumID)?.name
                 }
-                found[pic.id] = PicEntity(pic: pic, libraryID: library.id, albumName: albumName)
+                found[pic.id] = PicEntity(pic: pic, libraryID: library.id, albumName: albumName,
+                                          libraryName: PicEntity.libraryName(for: library, among: libraries.count))
                 remaining.remove(pic.id)
             }
         }
@@ -145,13 +153,15 @@ struct PicEntityQuery: EntityStringQuery {
         try AppLock.ensureUnlocked()
         guard !query.isEmpty else { return [] }
         var entities: [PicEntity] = []
-        for library in await LibraryEntity.orderedLibraries() {
+        let libraries = await LibraryEntity.orderedLibraries()
+        for library in libraries {
             let dataActor = DataActor.instance(for: library.id)
             guard let results = try? await dataActor.searchLibrary(matching: query, albumLimit: 1, picLimit: 50),
                   let pics = try? await dataActor.pics(withIDs: results.pics.map(\.id)) else { continue }
             entities += pics.map { pic in
                 PicEntity(pic: pic, libraryID: library.id,
-                          albumName: pic.containingAlbumID.flatMap { results.albumNames[$0] })
+                          albumName: pic.containingAlbumID.flatMap { results.albumNames[$0] },
+                          libraryName: PicEntity.libraryName(for: library, among: libraries.count))
             }
         }
         return entities
