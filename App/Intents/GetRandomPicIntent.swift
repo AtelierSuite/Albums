@@ -5,7 +5,8 @@ struct GetRandomPicIntent: AppIntent {
     static let description = IntentDescription(LocalizedStringResource("GetRandomPic.Description", table: "Intents"))
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: LocalizedStringResource("Parameter.Album", table: "Intents"))
+    @Parameter(title: LocalizedStringResource("Parameter.Album", table: "Intents"),
+               description: LocalizedStringResource("Parameter.FilesAlbum.Description", table: "Intents"))
     var album: AlbumEntity
 
     static var parameterSummary: some ParameterSummary {

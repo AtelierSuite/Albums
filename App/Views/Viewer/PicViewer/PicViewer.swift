@@ -1,3 +1,4 @@
+import AppIntents
 import AVKit
 import Engine
 import SwiftUI
@@ -81,6 +82,7 @@ struct PicViewer: View {
             }
         }
         .navigationTitle(displayedPicName)
+        .appEntityIdentifier(viewer.displayedPic.map { EntityIdentifier(for: PicEntity.self, identifier: $0.id) })
         #if os(macOS)
         .navigationSubtitle(containingAlbumName ?? "")
         #endif

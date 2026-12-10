@@ -6,7 +6,14 @@ struct LibraryEntity: AppEntity {
     }
 
     let id: String
-    let name: String
+
+    @Property(title: LocalizedStringResource("Property.LibraryName", table: "Intents"))
+    var name: String
+
+    init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
 
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(title: "\(name)")

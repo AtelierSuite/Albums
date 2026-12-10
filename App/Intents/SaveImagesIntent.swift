@@ -11,14 +11,17 @@ struct SaveImagesIntent: AppIntent {
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: LocalizedStringResource("Parameter.Files", table: "Intents"),
+               description: LocalizedStringResource("Parameter.Files.Description", table: "Intents"),
                supportedContentTypes: [.image, .movie],
                inputConnectionBehavior: .connectToPreviousIntentResult)
     var files: [IntentFile]
 
-    @Parameter(title: LocalizedStringResource("Parameter.Album", table: "Intents"))
+    @Parameter(title: LocalizedStringResource("Parameter.Album", table: "Intents"),
+               description: LocalizedStringResource("Parameter.SaveAlbum.Description", table: "Intents"))
     var album: AlbumEntity
 
-    @Parameter(title: LocalizedStringResource("Parameter.SkipDuplicates", table: "Intents"), default: false)
+    @Parameter(title: LocalizedStringResource("Parameter.SkipDuplicates", table: "Intents"),
+               description: LocalizedStringResource("Parameter.SkipDuplicates.Description", table: "Intents"), default: false)
     var skipDuplicates: Bool
 
     static var parameterSummary: some ParameterSummary {
@@ -28,6 +31,7 @@ struct SaveImagesIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
+        try AppLock.ensureUnlocked()
         _ = try await album.resolvedAlbum()
         guard let library = await LibrariesActor.shared.library(for: album.libraryID) else {
             throw IntentError.libraryNotFound

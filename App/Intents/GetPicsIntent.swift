@@ -5,14 +5,18 @@ struct GetPicsIntent: AppIntent {
     static let description = IntentDescription(LocalizedStringResource("GetPics.Description", table: "Intents"))
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: LocalizedStringResource("Parameter.Album", table: "Intents"))
+    @Parameter(title: LocalizedStringResource("Parameter.Album", table: "Intents"),
+               description: LocalizedStringResource("Parameter.FilesAlbum.Description", table: "Intents"))
     var album: AlbumEntity
 
     @Parameter(title: LocalizedStringResource("Parameter.Limit", table: "Intents"),
+               description: LocalizedStringResource("Parameter.FileLimit.Description", table: "Intents"),
                default: 10, inclusiveRange: (1, 100))
     var limit: Int
 
-    @Parameter(title: LocalizedStringResource("Parameter.Order", table: "Intents"), default: .newest)
+    @Parameter(title: LocalizedStringResource("Parameter.Order", table: "Intents"),
+               description: LocalizedStringResource("Parameter.Order.Description", table: "Intents"),
+               default: .newest)
     var order: PicOrder
 
     static var parameterSummary: some ParameterSummary {

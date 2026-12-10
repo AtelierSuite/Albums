@@ -57,8 +57,10 @@ enum PicOriginalExporter {
         return await OriginalsManager.shared.fetchOriginal(picID: id, in: collectionID)
     }
 
-    static func imageFileURL(forPicID id: String, name: String) async -> URL? {
-        guard let data = await imageData(forPicID: id, in: DataActor.shared.collectionID) else { return nil }
+    static func imageFileURL(forPicID id: String, name: String, in collectionID: String? = nil) async -> URL? {
+        guard let data = await imageData(forPicID: id, in: collectionID ?? DataActor.shared.collectionID) else {
+            return nil
+        }
         let url = temporaryURL(base: name, ext: imageFileExtension(for: data))
         do {
             try data.write(to: url)
@@ -69,9 +71,9 @@ enum PicOriginalExporter {
         }
     }
 
-    static func videoFileURL(forPicID id: String, name: String) async -> URL? {
-        let collectionID = DataActor.shared.collectionID
-        var sourceURL = await DataActor.shared.videoURL(forPicWithID: id)
+    static func videoFileURL(forPicID id: String, name: String, in collectionID: String? = nil) async -> URL? {
+        let collectionID = collectionID ?? DataActor.shared.collectionID
+        var sourceURL = await DataActor.instance(for: collectionID).videoURL(forPicWithID: id)
         if sourceURL == nil {
             sourceURL = await OriginalsManager.shared.materializedVideoURL(picID: id, in: collectionID)
         }

@@ -40,13 +40,15 @@ private struct SpotlightEntry: Sendable {
     let date: Date
     let duration: Double?
     var coverPicID: String?
+    var albumEntity: AlbumEntity?
+    var picEntity: PicEntity?
 }
 
 actor SpotlightIndexer {
 
     static let shared = SpotlightIndexer()
 
-    private static let schemaVersion = "1"
+    private static let schemaVersion = "2"
     private static let batchSize = 200
     private static let deleteBatchSize = 1000
     private static let checkpointInterval = 10
@@ -122,9 +124,10 @@ actor SpotlightIndexer {
         guard Self.databaseExists(forLibraryID: library.id),
               await LibrariesActor.shared.library(for: library.id) != nil else { return }
         let dataActor = DataActor.instance(for: library.id)
+        let showsLibraryName = await LibrariesActor.shared.allLibraries().count > 1
         let entries = Self.entries(albums: await dataActor.spotlightAlbumRows(),
                                    pics: await dataActor.spotlightPicRows(),
-                                   in: library)
+                                   in: library, showsLibraryName: showsLibraryName)
 
         let storedState = Self.loadState(forLibraryID: library.id)
         if storedState == nil {
@@ -153,7 +156,8 @@ actor SpotlightIndexer {
     }
 
     private static func entries(albums: [SpotlightAlbumRow], pics: [SpotlightPicRow],
-                                in library: PicLibrary) -> [SpotlightEntry] {
+                                in library: PicLibrary, showsLibraryName: Bool) -> [SpotlightEntry] {
+        let entityLibraryName = showsLibraryName ? LibraryEntity.displayName(for: library.name) : nil
         let libraryName = displayName(for: library)
         let albumNames = Dictionary(albums.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         func context(albumID: String?) -> String {
@@ -168,9 +172,12 @@ actor SpotlightIndexer {
             let coverPicID = album.coverSize == 0 ? album.newestPicID : nil
             return SpotlightEntry(
                 id: SpotlightItemID(kind: .album, libraryID: library.id, itemID: album.id),
-                signature: signature([album.name, itemContext, String(album.coverSize), coverPicID ?? ""]),
+                signature: signature([album.name, itemContext, String(album.coverSize), coverPicID ?? "",
+                                      entityLibraryName ?? ""]),
                 name: album.name, context: itemContext, contentType: .folder,
-                date: album.dateCreated, duration: nil, coverPicID: coverPicID
+                date: album.dateCreated, duration: nil, coverPicID: coverPicID,
+                albumEntity: AlbumEntity(id: album.id, libraryID: library.id, name: album.name,
+                                         libraryName: entityLibraryName)
             )
         }
         let picEntries = pics.map { pic in
@@ -178,10 +185,15 @@ actor SpotlightIndexer {
             return SpotlightEntry(
                 id: SpotlightItemID(kind: .pic, libraryID: library.id, itemID: pic.id),
                 signature: signature([pic.name, itemContext, String(pic.thumbnailSize),
-                                      String(pic.mediaType.rawValue)]),
+                                      String(pic.mediaType.rawValue), String(pic.isPinned),
+                                      entityLibraryName ?? ""]),
                 name: pic.name, context: itemContext,
                 contentType: pic.mediaType == .video ? .movie : .image,
-                date: pic.dateAdded, duration: pic.duration
+                date: pic.dateAdded, duration: pic.duration,
+                picEntity: PicEntity(id: pic.id, libraryID: library.id, name: pic.name,
+                                     albumID: pic.albumID, albumName: pic.albumID.flatMap { albumNames[$0] },
+                                     isVideo: pic.mediaType == .video, dateAdded: pic.dateAdded,
+                                     isPinned: pic.isPinned, libraryName: entityLibraryName)
             )
         }
         return albumEntries + picEntries
@@ -214,6 +226,11 @@ actor SpotlightIndexer {
             attributes.contentCreationDate = entry.date
             if let duration = entry.duration {
                 attributes.duration = NSNumber(value: duration)
+            }
+            if let albumEntity = entry.albumEntity {
+                attributes.associateAppEntity(albumEntity)
+            } else if let picEntity = entry.picEntity {
+                attributes.associateAppEntity(picEntity)
             }
             let item = CSSearchableItem(
                 uniqueIdentifier: entry.id.identifier,

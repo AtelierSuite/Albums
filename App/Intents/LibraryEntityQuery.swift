@@ -21,7 +21,8 @@ extension LibraryEntity {
 
 struct LibraryEntityQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [LibraryEntity] {
-        await LibraryEntity.orderedLibraries()
+        try AppLock.ensureUnlocked()
+        return await LibraryEntity.orderedLibraries()
             .filter { identifiers.contains($0.id) }
             .map { LibraryEntity(library: $0) }
     }
@@ -31,6 +32,7 @@ struct LibraryEntityQuery: EntityStringQuery {
     }
 
     func suggestedEntities() async throws -> [LibraryEntity] {
-        await LibraryEntity.orderedLibraries().map { LibraryEntity(library: $0) }
+        try AppLock.ensureUnlocked()
+        return await LibraryEntity.orderedLibraries().map { LibraryEntity(library: $0) }
     }
 }

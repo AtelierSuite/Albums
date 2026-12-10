@@ -1,3 +1,4 @@
+import AppIntents
 import Engine
 import Photos
 import PhotosUI
@@ -89,6 +90,7 @@ struct AlbumView: View {
                 }
             }
             .navigationTitle(navigationTitleText)
+            .appEntityIdentifier(currentAlbum.map { EntityIdentifier(for: AlbumEntity.self, identifier: $0.id) })
             .navigationSubtitle(Text(verbatim: navigationSubtitleText))
             .searchable(text: $searchText, prompt: Text("Albums.Search.Library.Prompt", tableName: "Albums"))
             #if os(macOS)
