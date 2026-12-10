@@ -6,7 +6,8 @@ struct OpenLibraryIntent: AppIntent {
     static let description = IntentDescription(LocalizedStringResource("OpenLibrary.Description", table: "Intents"))
     static let supportedModes: IntentModes = .foreground
 
-    @Parameter(title: LocalizedStringResource("Parameter.Library", table: "Intents"))
+    @Parameter(title: LocalizedStringResource("Parameter.Library", table: "Intents"),
+               description: LocalizedStringResource("Parameter.OpenLibrary.Description", table: "Intents"))
     var library: LibraryEntity
 
     static var parameterSummary: some ParameterSummary {

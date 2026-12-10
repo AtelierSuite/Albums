@@ -6,13 +6,16 @@ struct CreateAlbumIntent: AppIntent {
     static let description = IntentDescription(LocalizedStringResource("CreateAlbum.Description", table: "Intents"))
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: LocalizedStringResource("Parameter.Name", table: "Intents"))
+    @Parameter(title: LocalizedStringResource("Parameter.Name", table: "Intents"),
+               description: LocalizedStringResource("Parameter.NewAlbumName.Description", table: "Intents"))
     var name: String
 
-    @Parameter(title: LocalizedStringResource("Parameter.Library", table: "Intents"))
+    @Parameter(title: LocalizedStringResource("Parameter.Library", table: "Intents"),
+               description: LocalizedStringResource("Parameter.CreateLibrary.Description", table: "Intents"))
     var library: LibraryEntity?
 
-    @Parameter(title: LocalizedStringResource("Parameter.ParentAlbum", table: "Intents"))
+    @Parameter(title: LocalizedStringResource("Parameter.ParentAlbum", table: "Intents"),
+               description: LocalizedStringResource("Parameter.ParentAlbum.Description", table: "Intents"))
     var parentAlbum: AlbumEntity?
 
     static var parameterSummary: some ParameterSummary {
