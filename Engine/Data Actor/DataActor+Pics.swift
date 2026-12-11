@@ -8,7 +8,7 @@ extension DataActor {
          picMediaType, picDuration, picFilePath, picPinnedAt, picThumbnailAspectRatio, picAIContent]
     }
 
-    private var picSkeletonColumns: [Expressible] {
+    var picSkeletonColumns: [Expressible] {
         [picId, picName, picAlbumId, picDateAdded, picMediaType, picDuration, picFilePath, picPinnedAt,
          picThumbnailAspectRatio, picAIContent]
     }
