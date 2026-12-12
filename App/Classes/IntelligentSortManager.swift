@@ -108,18 +108,6 @@ class IntelligentSortManager {
         case buildingAlbumModels
         case matching
         case done
-
-        static let stepCount = 4
-
-        var step: Int? {
-            switch self {
-            case .preparing: 1
-            case .analyzingPics: 2
-            case .buildingAlbumModels: 3
-            case .matching: 4
-            case .idle, .done: nil
-            }
-        }
     }
 
     enum SortScope {

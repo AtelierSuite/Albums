@@ -100,12 +100,6 @@ struct IntelligentSortView: View {
     private var runProgressContent: some View {
         VStack(alignment: .center, spacing: 16.0) {
             Spacer()
-            if let step = sortManager.phase.step {
-                Text("Sort.Step.\(step)-\(IntelligentSortManager.SortPhase.stepCount)", tableName: "Photos")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .contentTransition(.numericText())
-            }
             phaseTitle
                 .bold()
                 .multilineTextAlignment(.center)
@@ -114,10 +108,9 @@ struct IntelligentSortView: View {
                 ProgressView(value: Double(min(sortManager.progress, sortManager.total)),
                              total: Double(sortManager.total))
                     .progressViewStyle(.linear)
-                HStack {
+                VStack(spacing: 4.0) {
                     Text(verbatim: "\(sortManager.progress.formatted()) / \(sortManager.total.formatted())")
                         .monospacedDigit()
-                    Spacer()
                     TimelineView(.periodic(from: .now, by: 1.0)) { context in
                         if let remaining = remainingTime(at: context.date) {
                             Text("Sort.TimeRemaining.\(remaining)", tableName: "Photos")
