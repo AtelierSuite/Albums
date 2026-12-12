@@ -125,6 +125,15 @@ struct PhotosAssetViewer: View {
                     copyButton
                 }
             }
+            #if !os(macOS)
+            if currentAsset.mediaType == .video {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu("Shared.More", systemImage: "ellipsis") {
+                        ViewerVideoLoopToggle()
+                    }
+                }
+            }
+            #endif
         }
         .toolbar(isLandscape ? .hidden : .automatic, for: .bottomBar)
         .onAppear {

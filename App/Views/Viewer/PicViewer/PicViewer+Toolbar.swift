@@ -73,6 +73,12 @@ extension PicViewer {
 
     @ViewBuilder
     var moreActions: some View {
+        #if !os(macOS)
+        if viewer.displayedPic?.isVideo == true {
+            ViewerVideoLoopToggle()
+            Divider()
+        }
+        #endif
         if viewer.allowsPinning {
             PinButton(isPinned: isDisplayedPicPinned) {
                 toggleDisplayedPicPin()
