@@ -1,0 +1,31 @@
+import Engine
+import SwiftUI
+
+struct SuggestionGridView: View {
+
+    let group: SuggestionGroup
+    let dataActor: DataActor
+
+    var body: some View {
+        ScrollView(.vertical) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100.0, maximum: 160.0), spacing: 12.0)],
+                      alignment: .leading, spacing: 16.0) {
+                ForEach(group.items) { suggestion in
+                    SuggestionCard(suggestion: suggestion, dataActor: dataActor)
+                }
+            }
+            .padding(.horizontal, 16.0)
+            .padding(.vertical, 12.0)
+        }
+        .navigationTitle(group.albumName.map { Text(verbatim: $0) }
+                         ?? Text("Sort.NeedsReview", tableName: "Photos"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if group.albumName != nil {
+                ToolbarItem(placement: .sheetBottom) {
+                    GroupSelectionButton(items: group.items)
+                }
+            }
+        }
+    }
+}

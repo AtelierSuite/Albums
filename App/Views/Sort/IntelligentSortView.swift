@@ -24,6 +24,8 @@ struct IntelligentSortView: View {
             Group {
                 if sortManager.isRunning {
                     runProgressContent
+                } else if sortManager.isCommitting {
+                    StatusView(type: .inProgress, title: .intelligentSortMoving)
                 } else if sortManager.phase == .done {
                     IntelligentSortResultsView(sortManager: sortManager)
                 } else {
@@ -34,7 +36,11 @@ struct IntelligentSortView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .sheetLeading) {
-                    if !sortManager.isRunning {
+                    if sortManager.isRunning {
+                        Button(role: .cancel) {
+                            sortManager.cancel()
+                        }
+                    } else if !sortManager.isCommitting {
                         Button(role: .close) {
                             dismiss()
                         }
@@ -43,9 +49,7 @@ struct IntelligentSortView: View {
                 ToolbarItem(placement: .sheetTrailing) {
                     if !sortManager.isRunning && sortManager.phase == .idle {
                         Button {
-                            Task {
-                                await sortManager.sort(scope: scope)
-                            }
+                            sortManager.start(scope: scope)
                         } label: {
                             Label(
                                 String(localized: "Sort.Start", table: "Photos"),
@@ -57,11 +61,12 @@ struct IntelligentSortView: View {
             }
         }
         .phonePresentationDetents([.medium, .large])
-        .interactiveDismissDisabled(sortManager.isRunning)
+        .interactiveDismissDisabled(sortManager.isRunning || sortManager.isCommitting)
         .onChange(of: sortManager.isRunning) { _, isRunning in
             UIApplication.shared.isIdleTimerDisabled = isRunning
         }
         .onDisappear {
+            sortManager.cancel()
             UIApplication.shared.isIdleTimerDisabled = false
         }
     }
@@ -93,29 +98,58 @@ struct IntelligentSortView: View {
     }
 
     private var runProgressContent: some View {
-        VStack {
-            switch sortManager.phase {
-            case .analyzingPics:
-                StatusView(type: .inProgress,
-                           title: .intelligentSortAnalyzing,
-                           currentCount: sortManager.progress,
-                           totalCount: sortManager.total)
-            case .matching:
-                StatusView(type: .inProgress,
-                           title: .intelligentSortMatching,
-                           currentCount: sortManager.progress,
-                           totalCount: sortManager.total)
-            default:
-                if sortManager.total > 0 {
-                    StatusView(type: .inProgress,
-                               title: .intelligentSortBuildingModels,
-                               currentCount: sortManager.progress,
-                               totalCount: sortManager.total)
-                } else {
-                    StatusView(type: .inProgress,
-                               title: .intelligentSortBuildingModels)
+        VStack(alignment: .center, spacing: 16.0) {
+            Spacer()
+            phaseTitle
+                .bold()
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+            if sortManager.total > 0 {
+                ProgressView(value: Double(min(sortManager.progress, sortManager.total)),
+                             total: Double(sortManager.total))
+                    .progressViewStyle(.linear)
+                VStack(spacing: 4.0) {
+                    Text(verbatim: "\(sortManager.progress.formatted()) / \(sortManager.total.formatted())")
+                        .monospacedDigit()
+                    TimelineView(.periodic(from: .now, by: 1.0)) { context in
+                        if let remaining = remainingTime(at: context.date) {
+                            Text("Sort.TimeRemaining.\(remaining)", tableName: "Photos")
+                        }
+                    }
                 }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            } else {
+                ProgressView()
+                    .macSpinnerSize()
+                    .progressViewStyle(.circular)
             }
+            Spacer()
         }
+        .padding(20.0)
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private var phaseTitle: some View {
+        switch sortManager.phase {
+        case .preparing: Text("Sort.Preparing", tableName: "Photos")
+        case .analyzingPics: Text("Sort.Analyzing", tableName: "Photos")
+        case .matching: Text("Sort.Matching", tableName: "Photos")
+        default: Text("Sort.BuildingModels", tableName: "Photos")
+        }
+    }
+
+    private func remainingTime(at date: Date) -> String? {
+        let progress = sortManager.progress
+        let total = sortManager.total
+        let elapsed = date.timeIntervalSince(sortManager.phaseStartedAt)
+        guard progress >= 5, progress < total, elapsed >= 3.0 else { return nil }
+        let seconds = elapsed / Double(progress) * Double(total - progress)
+        guard seconds >= 5.0 else { return nil }
+        let rounded = seconds < 60.0 ? (seconds / 5.0).rounded(.up) * 5.0 : (seconds / 60.0).rounded(.up) * 60.0
+        return Duration.seconds(rounded).formatted(
+            .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2)
+        )
     }
 }

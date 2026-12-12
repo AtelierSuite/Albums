@@ -5,12 +5,45 @@ extension IntelligentSortManager {
 
     // MARK: - Confidence
 
-    func confidence(for distance: Float) -> SortConfidence {
+    nonisolated static func confidence(for distance: Float, looseness: Double) -> SortConfidence {
         let scale = Float(0.6 + looseness * 0.8)
         if distance <= 0.20 * scale { return .strong }
         if distance <= 0.35 * scale { return .likely }
         if distance <= 0.50 * scale { return .weak }
         return .none
+    }
+
+    // MARK: - Grouping
+
+    func group(withID id: String) -> SuggestionGroup? {
+        if id == SuggestionGroup.needsReviewID { return needsReview }
+        return suggestionGroups.first { $0.id == id }
+    }
+
+    static func groups(for suggestions: [EntitySuggestion]) -> [SuggestionGroup] {
+        var order: [String] = []
+        var grouped: [String: [EntitySuggestion]] = [:]
+        var names: [String: String] = [:]
+        for suggestion in suggestions {
+            guard let top = suggestion.topMatch, top.confidence != .none else { continue }
+            if grouped[top.albumID] == nil {
+                order.append(top.albumID)
+                names[top.albumID] = top.albumName
+            }
+            grouped[top.albumID, default: []].append(suggestion)
+        }
+        let groups = order.map { albumID in
+            SuggestionGroup(
+                id: albumID,
+                albumName: names[albumID] ?? "",
+                items: (grouped[albumID] ?? []).sorted {
+                    ($0.topMatch?.distance ?? 1) < ($1.topMatch?.distance ?? 1)
+                }
+            )
+        }
+        return groups.sorted {
+            ($0.items.first?.topMatch?.distance ?? 1) < ($1.items.first?.topMatch?.distance ?? 1)
+        }
     }
 
     // MARK: - Commit / Undo
@@ -30,9 +63,9 @@ extension IntelligentSortManager {
         }).count
     }
 
-    func acceptAllStrongMatches() {
+    func acceptMatches(atLeast minimum: SortConfidence) {
         for suggestion in suggestions {
-            if let top = suggestion.topMatch, top.confidence == .strong {
+            if let top = suggestion.topMatch, top.confidence.rank >= minimum.rank, top.confidence != .none {
                 suggestion.selectedAlbumID = top.albumID
             }
         }
@@ -45,15 +78,23 @@ extension IntelligentSortManager {
     }
 
     func commit() async {
+        isCommitting = true
+        defer { isCommitting = false }
         let dataActor = self.dataActor
         var moves: [CommittedMove] = []
+        var picIDsByDestination: [String: [String]] = [:]
         for suggestion in suggestions {
             guard let destination = suggestion.selectedAlbumID,
                   destination != suggestion.originalAlbumID else { continue }
-            await dataActor.addPic(withID: suggestion.pic.id, toAlbumWithID: destination)
+            picIDsByDestination[destination, default: []].append(suggestion.pic.id)
             moves.append(CommittedMove(picID: suggestion.pic.id,
                                        fromAlbumID: suggestion.originalAlbumID,
                                        toAlbumID: destination))
+        }
+        for (destination, picIDs) in picIDsByDestination {
+            for chunk in picIDs.chunked(into: Self.batchSize) {
+                await dataActor.addPics(withIDs: chunk, toAlbumWithID: destination)
+            }
         }
         committedMoves = moves
     }
@@ -62,11 +103,17 @@ extension IntelligentSortManager {
     /// outlives the sort sheet and its manager.
     nonisolated static func revert(_ moves: [CommittedMove], collectionID: String?) async {
         let dataActor = collectionID.map { DataActor.instance(for: $0) } ?? DataActor.shared
+        var picIDsByOrigin: [String?: [String]] = [:]
         for move in moves {
-            if let from = move.fromAlbumID {
-                await dataActor.addPic(withID: move.picID, toAlbumWithID: from)
-            } else {
-                await dataActor.removeParentAlbum(forPicsWithIDs: [move.picID])
+            picIDsByOrigin[move.fromAlbumID, default: []].append(move.picID)
+        }
+        for (origin, picIDs) in picIDsByOrigin {
+            for chunk in picIDs.chunked(into: Self.batchSize) {
+                if let origin {
+                    await dataActor.addPics(withIDs: chunk, toAlbumWithID: origin)
+                } else {
+                    await dataActor.removeParentAlbum(forPicsWithIDs: chunk)
+                }
             }
         }
     }

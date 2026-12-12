@@ -7,6 +7,15 @@ enum SortConfidence: Sendable {
     case likely
     case weak
     case none
+
+    var rank: Int {
+        switch self {
+        case .strong: 3
+        case .likely: 2
+        case .weak: 1
+        case .none: 0
+        }
+    }
 }
 
 struct AlbumMatch: Identifiable, Sendable {
@@ -17,6 +26,15 @@ struct AlbumMatch: Identifiable, Sendable {
     var medoidPicID: String?
 
     var id: String { albumID }
+}
+
+@MainActor
+struct SuggestionGroup: Identifiable {
+    let id: String
+    let albumName: String?
+    let items: [EntitySuggestion]
+
+    static let needsReviewID = "needs-review"
 }
 
 struct PrintMember: Sendable {
@@ -55,8 +73,12 @@ class IntelligentSortManager {
     var progress: Int = 0
     var total: Int = 0
     var phase: SortPhase = .idle
+    var phaseStartedAt: Date = .now
+    var isCommitting: Bool = false
 
     var suggestions: [EntitySuggestion] = []
+    var suggestionGroups: [SuggestionGroup] = []
+    var needsReview: SuggestionGroup?
     var targetAlbumCount: Int = 0
 
     /// 0.0 = strict (fewer, closer matches), 1.0 = loose (more matches).
@@ -77,10 +99,13 @@ class IntelligentSortManager {
         self.collectionID = collectionID
     }
 
+    @ObservationIgnored private var sortTask: Task<Void, Never>?
+
     enum SortPhase {
         case idle
-        case buildingAlbumModels
+        case preparing
         case analyzingPics
+        case buildingAlbumModels
         case matching
         case done
     }
@@ -104,13 +129,35 @@ class IntelligentSortManager {
 
     // MARK: - Run
 
+    func start(scope: SortScope) {
+        guard sortTask == nil else { return }
+        sortTask = Task {
+            await sort(scope: scope)
+            sortTask = nil
+        }
+    }
+
+    func cancel() {
+        sortTask?.cancel()
+    }
+
+    private func enter(_ newPhase: SortPhase, total newTotal: Int) {
+        withAnimation(.smooth.speed(2.0)) {
+            phase = newPhase
+            progress = 0
+            total = newTotal
+        }
+        phaseStartedAt = .now
+    }
+
     func sort(scope: SortScope) async {
         withAnimation(.smooth.speed(2.0)) {
             isRunning = true
-            phase = .buildingAlbumModels
         }
-        progress = 0
+        enter(.preparing, total: 0)
         suggestions = []
+        suggestionGroups = []
+        needsReview = nil
         committedMoves = []
 
         let dataActor = self.dataActor
@@ -119,6 +166,7 @@ class IntelligentSortManager {
 
         let (sourceIDs, targets) = await resolveScope(scope, dataActor: dataActor)
         targetAlbumCount = targets.count
+        if Task.isCancelled { return finish(cancelled: true) }
 
         var (models, stale) = await scanAlbumModels(targets, dataActor: dataActor, modelActor: modelActor)
         if Task.isCancelled { return finish(cancelled: true) }
@@ -128,27 +176,24 @@ class IntelligentSortManager {
 
         let alreadyCached = await featureActor.picIDsWithCachedPrint()
         let missing = Array(idsNeedingPrints.subtracting(alreadyCached))
-        withAnimation(.smooth.speed(2.0)) {
-            phase = .analyzingPics
-            progress = 0
-            total = missing.count
-        }
+        enter(.analyzingPics, total: missing.count)
         await analyzePrints(missing, using: dataActor, featureActor: featureActor)
         if Task.isCancelled { return finish(cancelled: true) }
 
-        withAnimation(.smooth.speed(2.0)) {
-            phase = .buildingAlbumModels
-            progress = 0
-            total = stale.count
-        }
+        enter(.buildingAlbumModels, total: stale.count)
         await buildStaleModels(stale, into: &models, featureActor: featureActor, modelActor: modelActor)
         if Task.isCancelled { return finish(cancelled: true) }
 
-        withAnimation(.smooth.speed(2.0)) { phase = .matching }
+        enter(.matching, total: sourceIDs.count)
         let built = await match(sourceIDs: sourceIDs, targets: targets,
                                 models: models, dataActor: dataActor, featureActor: featureActor)
         if Task.isCancelled { return finish(cancelled: true) }
         suggestions = built
+        suggestionGroups = Self.groups(for: built)
+        let unmatched = built.filter { ($0.topMatch?.confidence ?? .none) == .none }
+        needsReview = unmatched.isEmpty ? nil : SuggestionGroup(
+            id: SuggestionGroup.needsReviewID, albumName: nil, items: unmatched
+        )
         finish(cancelled: false)
     }
 
@@ -174,6 +219,7 @@ class IntelligentSortManager {
         var stale: [StaleAlbum] = []
         total = targets.count
         progress = 0
+        phaseStartedAt = .now
         for album in targets {
             if Task.isCancelled { break }
             let memberIDs = await dataActor.picIDs(inAlbumWithID: album.id)
@@ -207,56 +253,6 @@ class IntelligentSortManager {
             }
             progress += 1
         }
-    }
-
-    private func match(
-        sourceIDs: [String], targets: [Album], models: [String: AlbumModel],
-        dataActor: DataActor, featureActor: FeaturePrintActor
-    ) async -> [EntitySuggestion] {
-        total = sourceIDs.count
-        progress = 0
-        let modeledAlbums = targets.filter { models[$0.id]?.prototypes.isEmpty == false }
-        var built: [EntitySuggestion] = []
-        for picID in sourceIDs {
-            if Task.isCancelled { return built }
-            guard let pic = await dataActor.pic(forID: picID) else { progress += 1; continue }
-            guard let stored = await featureActor.cachedPrint(forPicWithID: picID) else {
-                built.append(EntitySuggestion(pic: pic, originalAlbumID: pic.containingAlbumID,
-                                              matches: [], isUnanalyzable: true, selectedAlbumID: nil))
-                progress += 1
-                continue
-            }
-            let matches = rankedMatches(for: stored.vector, albums: modeledAlbums, models: models)
-            let preselect = matches.first?.confidence == .strong
-            built.append(EntitySuggestion(pic: pic, originalAlbumID: pic.containingAlbumID,
-                                          matches: matches, isUnanalyzable: false,
-                                          selectedAlbumID: preselect ? matches.first?.albumID : nil))
-            progress += 1
-        }
-        return built
-    }
-
-    private func rankedMatches(
-        for vector: [Float], albums: [Album], models: [String: AlbumModel]
-    ) -> [AlbumMatch] {
-        var matches: [AlbumMatch] = []
-        for album in albums {
-            guard let model = models[album.id] else { continue }
-            var best = Float.greatestFiniteMagnitude
-            var bestMedoid: String?
-            for prototype in model.prototypes {
-                let distance = EntityVision.cosineDistance(prototype.centroid, vector)
-                if distance < best {
-                    best = distance
-                    bestMedoid = prototype.medoidPicID
-                }
-            }
-            matches.append(AlbumMatch(albumID: album.id, albumName: album.name,
-                                      distance: best, confidence: confidence(for: best),
-                                      medoidPicID: bestMedoid))
-        }
-        matches.sort { $0.distance < $1.distance }
-        return Array(matches.prefix(5))
     }
 
     private func finish(cancelled: Bool) {
@@ -313,4 +309,75 @@ class IntelligentSortManager {
         }
     }
 
+}
+
+// MARK: - Matching
+
+extension IntelligentSortManager {
+
+    private func match(
+        sourceIDs: [String], targets: [Album], models: [String: AlbumModel],
+        dataActor: DataActor, featureActor: FeaturePrintActor
+    ) async -> [EntitySuggestion] {
+        let modeledAlbums = targets.filter { models[$0.id]?.prototypes.isEmpty == false }
+        var built: [EntitySuggestion] = []
+        built.reserveCapacity(sourceIDs.count)
+        for chunk in sourceIDs.chunked(into: Self.batchSize) {
+            if Task.isCancelled { return built }
+            let pics = (try? await dataActor.picSkeletons(withIDs: chunk)) ?? []
+            let prints = await featureActor.cachedPrints(forPicIDs: chunk)
+            let ranked = await Self.rankedMatches(
+                for: pics.map { prints[$0.id]?.vector }, albums: modeledAlbums,
+                models: models, looseness: looseness
+            )
+            for (pic, matches) in zip(pics, ranked) {
+                guard let matches else {
+                    built.append(EntitySuggestion(pic: pic, originalAlbumID: pic.containingAlbumID,
+                                                  matches: [], isUnanalyzable: true, selectedAlbumID: nil))
+                    continue
+                }
+                let preselect = matches.first?.confidence == .strong
+                built.append(EntitySuggestion(pic: pic, originalAlbumID: pic.containingAlbumID,
+                                              matches: matches, isUnanalyzable: false,
+                                              selectedAlbumID: preselect ? matches.first?.albumID : nil))
+            }
+            progress += chunk.count
+        }
+        return built
+    }
+
+    nonisolated static let batchSize = 400
+
+    @concurrent
+    nonisolated private static func rankedMatches(
+        for vectors: [[Float]?], albums: [Album], models: [String: AlbumModel], looseness: Double
+    ) async -> [[AlbumMatch]?] {
+        vectors.map { vector in
+            vector.map { rankedMatches(for: $0, albums: albums, models: models, looseness: looseness) }
+        }
+    }
+
+    nonisolated private static func rankedMatches(
+        for vector: [Float], albums: [Album], models: [String: AlbumModel], looseness: Double
+    ) -> [AlbumMatch] {
+        var matches: [AlbumMatch] = []
+        for album in albums {
+            guard let model = models[album.id] else { continue }
+            var best = Float.greatestFiniteMagnitude
+            var bestMedoid: String?
+            for prototype in model.prototypes {
+                let distance = EntityVision.cosineDistance(prototype.centroid, vector)
+                if distance < best {
+                    best = distance
+                    bestMedoid = prototype.medoidPicID
+                }
+            }
+            matches.append(AlbumMatch(albumID: album.id, albumName: album.name,
+                                      distance: best,
+                                      confidence: Self.confidence(for: best, looseness: looseness),
+                                      medoidPicID: bestMedoid))
+        }
+        matches.sort { $0.distance < $1.distance }
+        return Array(matches.prefix(5))
+    }
 }
