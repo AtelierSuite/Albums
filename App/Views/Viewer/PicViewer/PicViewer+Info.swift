@@ -13,6 +13,9 @@ extension PicViewer {
                 Image(systemName: "info.circle")
             }
         }
+        #if os(macOS)
+        .keyboardShortcut("i", modifiers: .command)
+        #endif
     }
 
     @ViewBuilder

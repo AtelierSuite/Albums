@@ -32,7 +32,8 @@ struct PicsView: View {
                             }
                         } else {
 #if os(macOS)
-                            ViewerWindowController.open(.pic(selectedID: pic.id, siblingIDs: pics.map(\.id)))
+                            ViewerWindowController.open(.pic(selectedID: pic.id, siblingIDs: pics.map(\.id),
+                                                             allowsPinning: false))
 #else
                             viewer.setDisplay(pic, in: pics, allowsPinning: false) { }
 #endif
@@ -82,12 +83,14 @@ struct PicsView: View {
                 refreshPics()
             } content: { pic in
                 RenamePicView(pic: pic)
+                    .macSheetSizing()
             }
             .sheet(item: $movePayload) { payload in
                 MoveToLibrarySheet(payload: payload, sourceID: DataActor.shared.collectionID) {
                     refreshPics()
                 }
                 .environmentObject(libraryManager)
+                .macSheetSizing()
             }
         }
     }

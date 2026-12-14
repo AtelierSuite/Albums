@@ -4,7 +4,7 @@ import Foundation
 import StoreKit
 import SwiftUI
 
-enum ViewerOrigin: Equatable, Sendable {
+enum ViewerOrigin: Codable, Hashable, Sendable {
     case album(id: String?)
     case elsewhere
 }

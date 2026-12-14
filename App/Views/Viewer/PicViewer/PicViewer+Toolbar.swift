@@ -69,6 +69,9 @@ extension PicViewer {
         Button("Shared.Delete", systemImage: "trash", role: .destructive) {
             isConfirmingDeletePic = true
         }
+        #if os(macOS)
+        .keyboardShortcut(.delete, modifiers: .command)
+        #endif
     }
 
     @ViewBuilder
