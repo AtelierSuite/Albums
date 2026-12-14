@@ -65,8 +65,11 @@ struct PhotosDuplicateScanView: View {
             Section {
                 VStack(alignment: .leading, spacing: 8.0) {
                     Text("Duplicates.Sensitivity", tableName: "Photos")
-                    Slider(value: $scanManager.hammingThreshold, in: 1...15)
-                        .tint(.accent)
+                    Slider(value: $scanManager.hammingThreshold, in: 1...15) {
+                        Text("Duplicates.Sensitivity", tableName: "Photos")
+                    }
+                    .labelsHidden()
+                    .tint(.accent)
                     HStack {
                         Text("Duplicates.Sensitivity.Strict", tableName: "Photos")
                             .font(.caption)
