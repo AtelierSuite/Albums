@@ -38,6 +38,7 @@ struct SuggestionCard: View {
                     confidenceLabel
                 }
             }
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .disabled(suggestion.matches.isEmpty)

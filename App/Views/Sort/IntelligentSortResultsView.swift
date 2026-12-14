@@ -11,7 +11,11 @@ struct IntelligentSortResultsView: View {
     var sortManager: IntelligentSortManager
 
     @State private var isConfirmingMove: Bool = false
+    #if os(macOS)
+    @State private var selectedGroupID: String?
+    #else
     @State private var openedGroupID: String?
+    #endif
 
     private var hasSelections: Bool {
         sortManager.suggestions.contains { $0.selectedAlbumID != nil }
@@ -34,29 +38,22 @@ struct IntelligentSortResultsView: View {
                     Text("Sort.NoPics.Message", tableName: "Photos")
                 }
             } else {
-                resultsList
+                resultsContent
             }
         }
     }
 
-    private var resultsList: some View {
-        List {
-            ForEach(sortManager.suggestionGroups) { group in
-                groupSection(group)
-            }
-            if let needsReview = sortManager.needsReview {
-                groupSection(needsReview)
-            }
-        }
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(.compact)
-        .navigationDestination(item: $openedGroupID) { groupID in
-            if let group = sortManager.group(withID: groupID) {
-                SuggestionGridView(group: group, dataActor: sortManager.dataActor)
-            }
-        }
+    private var resultsContent: some View {
+        resultsBody
         .toolbar {
             ToolbarItem(placement: .sheetTrailing) {
+                #if os(macOS)
+                Button(String(localized: "Sort.MovePics.\(sortManager.pendingMoveCount)", table: "Photos")) {
+                    isConfirmingMove = true
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(sortManager.pendingMoveCount == 0)
+                #else
                 Button(role: .confirm) {
                     isConfirmingMove = true
                 }
@@ -64,6 +61,7 @@ struct IntelligentSortResultsView: View {
                     Text("Sort.MovePics.\(sortManager.pendingMoveCount)", tableName: "Photos")
                 )
                 .disabled(sortManager.pendingMoveCount == 0)
+                #endif
             }
             ToolbarItem(placement: .sheetBottom) {
                 Menu {
@@ -135,12 +133,149 @@ struct IntelligentSortResultsView: View {
         }
     }
 
+    #if os(macOS)
+    private var selectedGroup: SuggestionGroup? {
+        if let selectedGroupID, let group = sortManager.group(withID: selectedGroupID) {
+            return group
+        }
+        return sortManager.suggestionGroups.first ?? sortManager.needsReview
+    }
+
+    private var resultsBody: some View {
+        HSplitView {
+            List(selection: $selectedGroupID) {
+                if !sortManager.suggestionGroups.isEmpty {
+                    Section {
+                        ForEach(sortManager.suggestionGroups) { group in
+                            macSidebarRow(for: group)
+                                .tag(group.id)
+                        }
+                    }
+                }
+                if let needsReview = sortManager.needsReview {
+                    Section {
+                        macSidebarRow(for: needsReview)
+                            .tag(needsReview.id)
+                    }
+                }
+            }
+            .listStyle(.sidebar)
+            .frame(minWidth: 180.0, idealWidth: 220.0, maxWidth: 300.0)
+
+            Group {
+                if let group = selectedGroup {
+                    macGroupDetail(group)
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(minWidth: 320.0, maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .onAppear {
+            if selectedGroupID == nil {
+                selectedGroupID = sortManager.suggestionGroups.first?.id ?? sortManager.needsReview?.id
+            }
+        }
+    }
+
+    private func macSidebarRow(for group: SuggestionGroup) -> some View {
+        let selected = group.items.selectedCount
+        let total = group.items.count
+        return Label {
+            if let albumName = group.albumName {
+                Text(verbatim: albumName)
+                    .lineLimit(1)
+            } else {
+                Text("Sort.NeedsReview", tableName: "Photos")
+                    .lineLimit(1)
+            }
+        } icon: {
+            Image(systemName: group.albumName != nil ? "rectangle.stack" : "questionmark.circle")
+                .foregroundStyle(group.albumName != nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
+        }
+        .badge(Text(verbatim: selected > 0 ? "\(selected)/\(total)" : "\(total)"))
+    }
+
+    private func macGroupDetail(_ group: SuggestionGroup) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12.0) {
+                VStack(alignment: .leading, spacing: 2.0) {
+                    if let albumName = group.albumName {
+                        Text(verbatim: albumName)
+                            .font(.headline)
+                    } else {
+                        Text("Sort.NeedsReview", tableName: "Photos")
+                            .font(.headline)
+                    }
+                    GroupSelectionCount(items: group.items)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if group.albumName != nil {
+                    Button(String(localized: "Sort.AcceptAllInGroup", table: "Photos")) {
+                        withAnimation(.smooth.speed(2.0)) {
+                            group.items.setAllSelected(true)
+                        }
+                    }
+                    .controlSize(.small)
+                    .disabled(group.items.selectedCount >= group.items.selectableCount)
+                }
+                Button(String(localized: "Sort.DeselectAllInGroup", table: "Photos")) {
+                    withAnimation(.smooth.speed(2.0)) {
+                        group.items.setAllSelected(false)
+                    }
+                }
+                .controlSize(.small)
+                .disabled(group.items.selectedCount == 0)
+            }
+            .padding(.horizontal, 16.0)
+            .padding(.vertical, 10.0)
+
+            Divider()
+
+            ScrollView(.vertical) {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 112.0, maximum: 150.0), spacing: 14.0)],
+                    alignment: .leading,
+                    spacing: 16.0
+                ) {
+                    ForEach(group.items) { suggestion in
+                        SuggestionCard(suggestion: suggestion, dataActor: sortManager.dataActor)
+                    }
+                }
+                .padding(16.0)
+            }
+            .id(group.id)
+        }
+    }
+    #else
+    private var resultsBody: some View {
+        List {
+            ForEach(sortManager.suggestionGroups) { group in
+                groupSection(group)
+            }
+            if let needsReview = sortManager.needsReview {
+                groupSection(needsReview)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(.compact)
+        .navigationDestination(item: $openedGroupID) { groupID in
+            if let group = sortManager.group(withID: groupID) {
+                SuggestionGridView(group: group, dataActor: sortManager.dataActor)
+            }
+        }
+    }
+    #endif
+
     private func accept(atLeast confidence: SortConfidence) {
         withAnimation(.smooth.speed(2.0)) {
             sortManager.acceptMatches(atLeast: confidence)
         }
     }
 
+    #if !os(macOS)
     private func groupSection(_ group: SuggestionGroup) -> some View {
         Section {
             SuggestionCarousel(group: group, dataActor: sortManager.dataActor) {
@@ -189,6 +324,7 @@ struct IntelligentSortResultsView: View {
             .textCase(nil)
         }
     }
+    #endif
 }
 
 // MARK: - Group Selection
