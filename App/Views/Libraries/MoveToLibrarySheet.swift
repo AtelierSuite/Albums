@@ -53,7 +53,7 @@ struct MoveToLibrarySheet: View {
                 .navigationTitle(Text("Move.SelectLibrary"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .sheetTrailing) {
+                    ToolbarItem(placement: .sheetLeading) {
                         Button(role: .cancel) {
                             dismiss()
                         }

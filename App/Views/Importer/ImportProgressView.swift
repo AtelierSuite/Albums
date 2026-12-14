@@ -12,6 +12,9 @@ struct ImportProgressView: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .phonePresentationDetents([.medium])
+        #if os(macOS)
+        .frame(minWidth: 360.0, minHeight: 240.0)
+        #endif
         .interactiveDismissDisabled()
     }
 }

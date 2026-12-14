@@ -34,26 +34,29 @@ struct AlbumsView: View {
                     }
                 }
                 .navigationDestination(for: ViewPath.self) { viewPath in
-                    switch viewPath {
-                    case .album(let album):
-                        AlbumView(currentAlbum: album)
-                    case .picViewer(let namespace):
-                        if let displayedPic = viewer.displayedPic {
-                            if #available(iOS 18, *) {
-                                PicViewer(pic: displayedPic)
-                                    .navigationTransition(.zoom(
-                                        sourceID: viewer.displayedPicID,
-                                        in: namespace))
-                            } else {
+                    Group {
+                        switch viewPath {
+                        case .album(let album):
+                            AlbumView(currentAlbum: album)
+                        case .picViewer(let namespace):
+                            if let displayedPic = viewer.displayedPic {
+                                if #available(iOS 18, *) {
+                                    PicViewer(pic: displayedPic)
+                                        .navigationTransition(.zoom(
+                                            sourceID: viewer.displayedPicID,
+                                            in: namespace))
+                                } else {
+                                    PicViewer(pic: displayedPic)
+                                }
+                            }
+                        case .picViewerRestore:
+                            if let displayedPic = viewer.displayedPic {
                                 PicViewer(pic: displayedPic)
                             }
+                        default: Color.clear
                         }
-                    case .picViewerRestore:
-                        if let displayedPic = viewer.displayedPic {
-                            PicViewer(pic: displayedPic)
-                        }
-                    default: Color.clear
                     }
+                    .macBackButton()
                 }
                 .toolbar {
                     if UIDevice.current.userInterfaceIdiom == .phone {
@@ -67,6 +70,7 @@ struct AlbumsView: View {
                 }
                 .navigationTitle("ViewTitle.Albums")
             }
+            .macSwipeBackContainer(depth: navigation.albumsTabPath.count)
         }
         .onAppear {
             refreshAlbumsIfNeeded()
@@ -82,6 +86,7 @@ struct AlbumsView: View {
                 refreshAlbumsIfNeeded(force: true)
             }
             .environmentObject(libraryManager)
+            .macSheetSizing()
         }
     }
 
