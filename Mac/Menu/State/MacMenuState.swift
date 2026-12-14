@@ -8,6 +8,8 @@ struct AlbumMenuActions {
     var browseAlbums: () -> Void
     var selectFolder: () -> Void
     var importFiles: () -> Void
+    var findDuplicates: () -> Void
+    var sortIntelligently: () -> Void
 }
 
 @MainActor @Observable
@@ -17,6 +19,7 @@ final class MacMenuState {
 
     private(set) var album: AlbumMenuActions?
     @ObservationIgnored private var albumOwner: UUID?
+    @ObservationIgnored var createLibrary: (() -> Void)?
 
     func activate(_ actions: AlbumMenuActions, owner: UUID) {
         album = actions
@@ -54,4 +57,5 @@ enum ViewerNavigateCommand {
 
 extension Notification.Name {
     static let viewerNavigateCommand = Notification.Name("ViewerNavigateCommand")
+    static let viewerCopyCommand = Notification.Name("ViewerCopyCommand")
 }

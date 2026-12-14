@@ -101,6 +101,9 @@ struct MainSplitView: View {
             }
         }
 #if os(macOS)
+        .onAppear {
+            MacMenuState.shared.createLibrary = { isCreatingLibrary = true }
+        }
         .onChange(of: navigation.collectionTabPath) { _, path in
             if !path.isEmpty, selectedView != .collection {
                 selectedView = .collection

@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        model.webServer.stop()
         model.mcpServer.stop()
     }
 
@@ -124,6 +125,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         MacMenuState.shared.album?.createAlbum()
     }
 
+    @objc func newLibrary(_ sender: Any?) {
+        showMainWindow()
+        MacMenuState.shared.createLibrary?()
+    }
+
+    @objc func findDuplicates(_ sender: Any?) {
+        MacMenuState.shared.album?.findDuplicates()
+    }
+
+    @objc func sortIntelligently(_ sender: Any?) {
+        MacMenuState.shared.album?.sortIntelligently()
+    }
+
     @objc func importFiles(_ sender: Any?) {
         MacMenuState.shared.album?.importFiles()
     }
@@ -159,8 +173,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case #selector(toggleSectionHeaders(_:)):
             menuItem.state = MacMenuState.shared.album?.options.hideSectionHeaders.wrappedValue == true ? .on : .off
             return isUnlocked && isAlbumWindowKey && MacMenuState.shared.album != nil
+        case #selector(newLibrary(_:)):
+            return isUnlocked && MacMenuState.shared.createLibrary != nil
         case #selector(newAlbum(_:)), #selector(importFiles(_:)), #selector(importPhotos(_:)),
-             #selector(importVideos(_:)), #selector(browseAlbums(_:)), #selector(selectFolder(_:)):
+             #selector(importVideos(_:)), #selector(browseAlbums(_:)), #selector(selectFolder(_:)),
+             #selector(findDuplicates(_:)), #selector(sortIntelligently(_:)):
             return isUnlocked && isAlbumWindowKey && MacMenuState.shared.album != nil
         case #selector(showSettings(_:)):
             return isUnlocked
