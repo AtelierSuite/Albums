@@ -76,8 +76,11 @@ struct IntelligentSortView: View {
             Section {
                 VStack(alignment: .leading, spacing: 8.0) {
                     Text("Sort.Strictness", tableName: "Photos")
-                    Slider(value: $sortManager.looseness, in: 0...1)
-                        .tint(.accent)
+                    Slider(value: $sortManager.looseness, in: 0...1) {
+                        Text("Sort.Strictness", tableName: "Photos")
+                    }
+                    .labelsHidden()
+                    .tint(.accent)
                     HStack {
                         Text("Sort.Strictness.Strict", tableName: "Photos")
                             .font(.caption)
