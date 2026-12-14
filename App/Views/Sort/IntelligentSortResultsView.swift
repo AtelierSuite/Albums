@@ -83,6 +83,16 @@ struct IntelligentSortResultsView: View {
                     Text("Sort.Accept", tableName: "Photos")
                 }
             }
+            #if os(macOS)
+            ToolbarItem(placement: .destructiveAction) {
+                Button(String(localized: "Sort.DeselectAll", table: "Photos"), role: .destructive) {
+                    withAnimation(.smooth.speed(2.0)) {
+                        sortManager.deselectAll()
+                    }
+                }
+                .disabled(!hasSelections)
+            }
+            #else
             ToolbarSpacer(.fixed, placement: .sheetBottom)
             ToolbarItem(placement: .sheetBottom) {
                 Button(String(localized: "Sort.DeselectAll", table: "Photos"), role: .destructive) {
@@ -92,6 +102,7 @@ struct IntelligentSortResultsView: View {
                 }
                 .disabled(!hasSelections)
             }
+            #endif
         }
         .alert(
             String(
@@ -149,8 +160,21 @@ struct IntelligentSortResultsView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            if group.albumName != nil {
-                GroupSelectionButton(items: group.items)
+            if group.albumName != nil, group.items.selectedCount < group.items.selectableCount {
+                Button(String(localized: "Sort.AcceptAllInGroup", table: "Photos")) {
+                    withAnimation(.smooth.speed(2.0)) {
+                        group.items.setAllSelected(true)
+                    }
+                }
+                .tint(.accent)
+            }
+            if group.items.selectedCount > 0 {
+                Button(String(localized: "Sort.DeselectAllInGroup", table: "Photos")) {
+                    withAnimation(.smooth.speed(2.0)) {
+                        group.items.setAllSelected(false)
+                    }
+                }
+                .tint(.secondary)
             }
         } header: {
             HStack {
@@ -201,27 +225,6 @@ struct GroupSelectionCount: View {
         }
         .monospacedDigit()
         .contentTransition(.numericText())
-    }
-}
-
-struct GroupSelectionButton: View {
-
-    let items: [EntitySuggestion]
-
-    var body: some View {
-        let isAllSelected = items.selectedCount >= items.selectableCount
-        Button {
-            withAnimation(.smooth.speed(2.0)) {
-                items.setAllSelected(!isAllSelected)
-            }
-        } label: {
-            if isAllSelected {
-                Text("Sort.DeselectAllInGroup", tableName: "Photos")
-            } else {
-                Text("Sort.AcceptAllInGroup", tableName: "Photos")
-            }
-        }
-        .tint(isAllSelected ? .secondary : .accent)
     }
 }
 

@@ -23,9 +23,36 @@ struct SuggestionGridView: View {
         .toolbar {
             if group.albumName != nil {
                 ToolbarItem(placement: .sheetBottom) {
-                    GroupSelectionButton(items: group.items)
+                    Button(String(localized: "Sort.AcceptAllInGroup", table: "Photos")) {
+                        withAnimation(.smooth.speed(2.0)) {
+                            group.items.setAllSelected(true)
+                        }
+                    }
+                    .disabled(group.items.selectedCount >= group.items.selectableCount)
                 }
             }
+            #if os(macOS)
+            ToolbarItem(placement: .destructiveAction) {
+                Button(String(localized: "Sort.DeselectAllInGroup", table: "Photos"), role: .destructive) {
+                    withAnimation(.smooth.speed(2.0)) {
+                        group.items.setAllSelected(false)
+                    }
+                }
+                .disabled(group.items.selectedCount == 0)
+            }
+            #else
+            if group.albumName != nil {
+                ToolbarSpacer(.fixed, placement: .sheetBottom)
+            }
+            ToolbarItem(placement: .sheetBottom) {
+                Button(String(localized: "Sort.DeselectAllInGroup", table: "Photos"), role: .destructive) {
+                    withAnimation(.smooth.speed(2.0)) {
+                        group.items.setAllSelected(false)
+                    }
+                }
+                .disabled(group.items.selectedCount == 0)
+            }
+            #endif
         }
     }
 }
