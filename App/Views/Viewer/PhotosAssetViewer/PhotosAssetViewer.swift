@@ -22,6 +22,9 @@ struct PhotosAssetViewer: View {
     let asset: PHAsset
 
     @Environment(\.displayScale) var displayScale
+    #if os(macOS)
+    @Environment(\.appearsActive) var appearsActive
+    #endif
 
     @State var showImageSize: Bool = true
     @State var magnification: CGFloat = 1.0
@@ -92,8 +95,12 @@ struct PhotosAssetViewer: View {
             }
         }
         .navigationTitle(displayName)
+        #if os(macOS)
+        .navigationSubtitle(currentAsset.creationDate?.formatted(date: .abbreviated, time: .omitted) ?? "")
+        #endif
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            #if !os(macOS)
             if let creationDate = currentAsset.creationDate {
                 ToolbarItem(placement: .subtitle) {
                     Text(creationDate, style: .date)
@@ -102,6 +109,7 @@ struct PhotosAssetViewer: View {
                         .lineLimit(1)
                 }
             }
+            #endif
             if pipManager.isPossible, currentAsset.mediaType != .video {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Shared.PictureInPicture",
@@ -139,6 +147,14 @@ struct PhotosAssetViewer: View {
         .onAppear {
             showImageSize = showResolutionByDefault
         }
+        #if os(macOS)
+        .onReceive(NotificationCenter.default.publisher(for: .viewerCopyCommand)) { _ in
+            guard appearsActive, currentAsset.mediaType != .video, let image = currentImage else { return }
+            UIPasteboard.general.image = image
+            Haptics.notify(.success)
+            CopiedToast.showCopied()
+        }
+        #endif
         .task(id: currentAsset.localIdentifier) {
             photosViewer.loadIfNeeded(currentAsset)
             videoPlayer?.pause()

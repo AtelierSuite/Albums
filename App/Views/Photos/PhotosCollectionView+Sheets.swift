@@ -79,6 +79,7 @@ extension PhotosCollectionView {
             renameText = collection.localizedTitle ?? ""
         }
         .phonePresentationDetents([.medium])
+        .macSheetSizing()
         .interactiveDismissDisabled()
     }
 
@@ -99,5 +100,6 @@ extension PhotosCollectionView {
             .navigationBarTitleDisplayMode(.inline)
         }
         .phonePresentationDetents([.medium, .large])
+        .macSheetSizing()
     }
 }

@@ -101,7 +101,9 @@ struct AlbumView: View {
                 importVideos: { isVideosPickerPresented = true },
                 browseAlbums: { isBrowsingAlbums = true },
                 selectFolder: { isBrowsingFolders = true },
-                importFiles: { presentFileImporter() }
+                importFiles: { presentFileImporter() },
+                findDuplicates: { isDuplicateCheckerPresented = true },
+                sortIntelligently: { isIntelligentSortPresented = true }
             )))
             #endif
     }
@@ -211,6 +213,7 @@ struct AlbumView: View {
                     }
                 }
                 .environmentObject(libraryManager)
+                .macSheetSizing()
             }
             .sheet(item: $exportPayload) { payload in
                 ExportPicsView(payload: payload) {

@@ -3,7 +3,7 @@ import Photos
 import SwiftUI
 
 enum ViewerWindowValue: Codable, Hashable {
-    case pic(selectedID: String, siblingIDs: [String])
+    case pic(selectedID: String, siblingIDs: [String], origin: ViewerOrigin = .elsewhere, allowsPinning: Bool = true)
     case photo(selectedID: String, siblingIDs: [String])
 }
 
@@ -75,13 +75,13 @@ struct ViewerWindowContent: View {
         guard !hasLoaded else { return }
         hasLoaded = true
         switch value {
-        case let .pic(selectedID, siblingIDs):
+        case let .pic(selectedID, siblingIDs, origin, allowsPinning):
             guard let pics = try? await DataActor.shared.pics(withIDs: siblingIDs),
                   let selected = pics.first(where: { $0.id == selectedID }) ?? pics.first else {
                 onEmpty?()
                 return
             }
-            viewer.setDisplay(selected, in: pics) { }
+            viewer.setDisplay(selected, in: pics, origin: origin, allowsPinning: allowsPinning) { }
         case let .photo(selectedID, siblingIDs):
             let assets = Self.fetchAssets(withLocalIdentifiers: siblingIDs)
             guard let selected = assets.first(where: { $0.localIdentifier == selectedID }) ?? assets.first else {

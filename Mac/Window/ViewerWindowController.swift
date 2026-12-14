@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class ViewerWindowController: NSWindowController, NSWindowDelegate {
+final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
 
     private static var openControllers: [ViewerWindowController] = []
     fileprivate static let restorationKey = "ViewerWindowValue"
@@ -78,6 +78,18 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate {
         return true
     }
 
+    @objc func copy(_ sender: Any?) {
+        NotificationCenter.default.post(name: .viewerCopyCommand, object: nil)
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(copy(_:)) {
+            guard let window, window.attachedSheet == nil, !(window.firstResponder is NSText) else { return false }
+            return true
+        }
+        return true
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
@@ -125,14 +137,16 @@ extension ViewerWindowValue {
 
     var selectedID: String {
         switch self {
-        case .pic(let selectedID, _), .photo(let selectedID, _): selectedID
+        case .pic(let selectedID, _, _, _), .photo(let selectedID, _): selectedID
         }
     }
 
     func selecting(_ id: String) -> ViewerWindowValue {
         switch self {
-        case .pic(_, let siblingIDs): .pic(selectedID: id, siblingIDs: siblingIDs)
-        case .photo(_, let siblingIDs): .photo(selectedID: id, siblingIDs: siblingIDs)
+        case let .pic(_, siblingIDs, origin, allowsPinning):
+            .pic(selectedID: id, siblingIDs: siblingIDs, origin: origin, allowsPinning: allowsPinning)
+        case let .photo(_, siblingIDs):
+            .photo(selectedID: id, siblingIDs: siblingIDs)
         }
     }
 }

@@ -82,6 +82,7 @@ extension PhotosFolderView {
             renameText = collection.localizedTitle ?? ""
         }
         .phonePresentationDetents([.medium])
+        .macSheetSizing()
         .interactiveDismissDisabled()
     }
 
@@ -103,5 +104,6 @@ extension PhotosFolderView {
             .navigationBarTitleDisplayMode(.inline)
         }
         .phonePresentationDetents([.medium, .large])
+        .macSheetSizing()
     }
 }

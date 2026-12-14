@@ -72,7 +72,7 @@ struct AlbumViewSheets: ViewModifier {
                         isBrowsingAlbums = false
                     }
                     .toolbar {
-                        ToolbarItem(placement: .sheetTrailing) {
+                        ToolbarItem(placement: .sheetLeading) {
                             Button(role: .cancel) {
                                 isBrowsingAlbums = false
                             }
@@ -91,7 +91,7 @@ struct AlbumViewSheets: ViewModifier {
                         isBrowsingFolders = false
                     }
                     .toolbar {
-                        ToolbarItem(placement: .sheetTrailing) {
+                        ToolbarItem(placement: .sheetLeading) {
                             Button(role: .cancel) {
                                 isBrowsingFolders = false
                             }

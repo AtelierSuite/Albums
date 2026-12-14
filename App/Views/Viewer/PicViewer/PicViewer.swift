@@ -11,6 +11,9 @@ struct PicViewer: View {
     @EnvironmentObject var navigation: NavigationManager
     @EnvironmentObject var libraryManager: LibraryManager
     @Environment(PictureInPictureManager.self) var pipManager
+    #if os(macOS)
+    @Environment(\.appearsActive) var appearsActive
+    #endif
 
     @AppStorage(viewerFitToScreenKey,
                 store: UserDefaults(suiteName: "group.com.tsubuzaki.IllustMate")) var fitToScreen: Bool = false
@@ -193,6 +196,15 @@ struct PicViewer: View {
         .onAppear {
             showImageSize = showResolutionByDefault
         }
+        #if os(macOS)
+        .onReceive(NotificationCenter.default.publisher(for: .viewerCopyCommand)) { _ in
+            guard appearsActive, viewer.displayedPic?.isVideo != true,
+                  !isEditingOrientation, let image = currentImage else { return }
+            UIPasteboard.general.image = image
+            Haptics.notify(.success)
+            CopiedToast.showCopied()
+        }
+        #endif
         .task(id: viewer.displayedPicID) {
             displayedPicName = viewer.displayedPic?.name ?? pic.name
             isDisplayedPicPinned = viewer.displayedPic?.isPinned ?? pic.isPinned
