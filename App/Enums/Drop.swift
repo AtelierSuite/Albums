@@ -1,3 +1,6 @@
+#if os(macOS)
+import AppKit
+#endif
 import CoreTransferable
 import Engine
 import Foundation
@@ -120,6 +123,36 @@ enum Drop: Transferable {
         return destination
     }
 
+    #if os(macOS)
+    // SwiftUI's providers hide the image data behind Safari's file promise; reading promise types can block.
+    @MainActor
+    static func browserImages(on pasteboard: NSPasteboard = NSPasteboard(name: .drag)) -> [Drop] {
+        let internalTypes = [UTType.album, .picture].map { NSPasteboard.PasteboardType($0.identifier) }
+        var drops: [Drop] = []
+        for item in pasteboard.pasteboardItems ?? [] {
+            guard item.availableType(from: internalTypes) == nil,
+                  let webURL = item.string(forType: .URL).flatMap(URL.init(string:)), !webURL.isFileURL,
+                  let imageType = item.types.lazy.compactMap({ UTType($0.rawValue) })
+                      .first(where: { $0.conforms(to: .image) && $0 != .tiff }),
+                  let data = item.data(forType: NSPasteboard.PasteboardType(imageType.identifier)), !data.isEmpty,
+                  let fileURL = try? tempFile(for: data, type: imageType)
+            else { return [] }
+            drops.append(.file(renamed(fileURL, toImageNameIn: webURL)))
+        }
+        return drops
+    }
+
+    private static func tempFile(for data: Data, type: UTType) throws -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent(Pic.newFilename()).deletingPathExtension()
+            .appendingPathExtension(for: type)
+        try data.write(to: url)
+        return url
+    }
+    #endif
+
     private struct DraggedPicRecord {
         let picID: String
         let path: String
@@ -177,6 +210,13 @@ enum Drop: Transferable {
 extension View {
     func dropDestination(forDrops action: @escaping @MainActor ([Drop]) -> Void) -> some View {
         onDrop(of: Drop.acceptedContentTypes, isTargeted: nil) { providers in
+            #if os(macOS)
+            let browserImages = Drop.browserImages()
+            if !browserImages.isEmpty {
+                action(browserImages)
+                return true
+            }
+            #endif
             Task { @MainActor in
                 let drops = await Drop.load(from: providers)
                 if !drops.isEmpty { action(drops) }
