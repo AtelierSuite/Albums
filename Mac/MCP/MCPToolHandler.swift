@@ -237,8 +237,8 @@ struct MCPToolHandler: Sendable {
 
         let meta = try encodeJSONString(Self.picDict(pic))
         return CallTool.Result(content: [
-            .text(text: meta, annotations: nil, _meta: nil),
-            .image(data: data.base64EncodedString(), mimeType: "image/jpeg", annotations: nil, _meta: nil)
+            .text(meta),
+            .image(data, mimeType: "image/jpeg")
         ])
     }
 
@@ -282,8 +282,8 @@ struct MCPToolHandler: Sendable {
 
         let meta = try encodeJSONString(Self.picDict(pic))
         return CallTool.Result(content: [
-            .text(text: meta, annotations: nil, _meta: nil),
-            .image(data: finalData.base64EncodedString(), mimeType: mimeType, annotations: nil, _meta: nil)
+            .text(meta),
+            .image(finalData, mimeType: mimeType)
         ])
     }
 
@@ -827,8 +827,6 @@ struct MCPToolHandler: Sendable {
     private func decodeBase64Argument(_ value: Value?) -> Data? {
         guard let value else { return nil }
         switch value {
-        case .data(_, let data):
-            return data
         case .string(let raw):
             let cleaned: String
             if let commaIndex = raw.firstIndex(of: ","), raw.hasPrefix("data:") {
@@ -921,11 +919,11 @@ struct MCPToolHandler: Sendable {
     }
 
     private func jsonResult(_ object: Any) throws -> CallTool.Result {
-        CallTool.Result(content: [.text(text: try encodeJSONString(object), annotations: nil, _meta: nil)])
+        CallTool.Result(content: [.text(try encodeJSONString(object))])
     }
 
     private func errorResult(_ message: String) -> CallTool.Result {
-        CallTool.Result(content: [.text(text: message, annotations: nil, _meta: nil)], isError: true)
+        CallTool.Result(content: [.text(message)], isError: true)
     }
 }
 

@@ -44,6 +44,7 @@ final class MCPServerManager {
 
     @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private var bridge: MCPHTTPBridge?
+    @ObservationIgnored private var stopServer: (() -> Void)?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private weak var navigation: NavigationManager?
     @ObservationIgnored private weak var auth: AuthenticationManager?
@@ -101,13 +102,6 @@ final class MCPServerManager {
         let currentGeneration = generation
         let currentPort = port
 
-        let pipeline = StandardValidationPipeline(validators: [
-            OriginValidator.localhost(),
-            MCPBearerTokenValidator(expectedToken: authToken),
-            AcceptHeaderValidator(mode: .jsonOnly),
-            ContentTypeValidator(),
-            ProtocolVersionValidator()
-        ])
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let toolHandler = MCPToolHandler(
             isReadOnly: { [weak self] in
@@ -126,6 +120,28 @@ final class MCPServerManager {
             }
         )
 
+        let server = Server(
+            info: Implementation(name: "Albums", version: version, title: "Albums"),
+            instructions: "Manage libraries, albums, and pics in Albums. Always prefer thumbnails before loading full images, and remember deletions are soft-deleted to Recently Deleted.",
+            capabilities: .init(tools: .init())
+        )
+        let transport = StatelessHTTPServerTransport(validators: [
+            OriginValidator.localhost(),
+            MCPBearerTokenValidator(expectedToken: authToken),
+            AcceptHeaderValidator(mode: .requiresJSON),
+            ContentTypeValidator(),
+            ProtocolVersionValidator()
+        ])
+        let serverStart = Task {
+            await server.setHandler(for: ListTools.self) { _, _ in
+                ListTools.Result(tools: MCPToolHandler.tools)
+            }
+            await server.setHandler(for: CallTool.self) { params, _ in
+                await toolHandler.callTool(params)
+            }
+            try await server.start(transport: transport)
+        }
+
         let bridge = MCPHTTPBridge(port: currentPort) { [weak self] request in
             guard request.path == "/mcp" else {
                 return .error(statusCode: 404, .invalidRequest("Not Found"))
@@ -137,7 +153,12 @@ final class MCPServerManager {
             if isLocked {
                 return .error(statusCode: 403, .invalidRequest("Albums is locked"))
             }
-            return await Self.respond(to: request, pipeline: pipeline, toolHandler: toolHandler, version: version)
+            do {
+                try await serverStart.value
+            } catch {
+                return .error(statusCode: 500, .internalError(error.localizedDescription))
+            }
+            return await transport.handleRequest(request)
         }
 
         do {
@@ -163,8 +184,18 @@ final class MCPServerManager {
                 }
             }
             self.bridge = bridge
+            self.stopServer = {
+                Task {
+                    _ = await serverStart.result
+                    await server.stop()
+                }
+            }
         } catch {
             lastError = error.localizedDescription
+            Task {
+                _ = await serverStart.result
+                await server.stop()
+            }
         }
     }
 
@@ -172,39 +203,10 @@ final class MCPServerManager {
         generation += 1
         bridge?.stop()
         bridge = nil
+        stopServer?()
+        stopServer = nil
         isRunning = false
         MCPNotifications.clearRunningNotification()
-    }
-
-    // The stateless transport keys responses by JSON-RPC id, so concurrent clients reusing ids need separate servers.
-    nonisolated private static func respond(
-        to request: MCP.HTTPRequest,
-        pipeline: StandardValidationPipeline,
-        toolHandler: MCPToolHandler,
-        version: String
-    ) async -> MCP.HTTPResponse {
-        let transport = StatelessHTTPServerTransport(validationPipeline: pipeline)
-        let server = Server(
-            name: "Albums",
-            version: version,
-            title: "Albums",
-            instructions: "Manage libraries, albums, and pics in Albums. Always prefer thumbnails before loading full images, and remember deletions are soft-deleted to Recently Deleted.",
-            capabilities: .init(tools: .init(listChanged: false))
-        )
-        await server.withMethodHandler(ListTools.self) { _ in
-            ListTools.Result(tools: MCPToolHandler.tools)
-        }
-        await server.withMethodHandler(CallTool.self) { params in
-            await toolHandler.callTool(params)
-        }
-        do {
-            try await server.start(transport: transport)
-        } catch {
-            return .error(statusCode: 500, .internalError(error.localizedDescription))
-        }
-        let response = await transport.handleRequest(request)
-        await server.stop()
-        return response
     }
 
     func regenerateToken() {
@@ -266,13 +268,13 @@ final class MCPServerManager {
 private struct MCPBearerTokenValidator: HTTPRequestValidator {
     let expectedToken: String
 
-    func validate(_ request: MCP.HTTPRequest, context: HTTPValidationContext) -> MCP.HTTPResponse? {
-        guard let header = request.header(HTTPHeaderName.authorization),
+    func validate(_ request: MCP.HTTPRequest, context: HTTPValidationContext) async -> MCP.HTTPResponse? {
+        guard let header = request.value(forHeader: HTTPHeaderName.authorization),
               header.hasPrefix("Bearer ") else {
             return .error(
                 statusCode: 401,
                 .invalidRequest("Missing Bearer token"),
-                extraHeaders: [HTTPHeaderName.wwwAuthenticate: "Bearer"]
+                headers: [HTTPHeaderName.wwwAuthenticate: "Bearer"]
             )
         }
         let provided = String(header.dropFirst("Bearer ".count))
@@ -280,7 +282,7 @@ private struct MCPBearerTokenValidator: HTTPRequestValidator {
             return .error(
                 statusCode: 401,
                 .invalidRequest("Invalid Bearer token"),
-                extraHeaders: [HTTPHeaderName.wwwAuthenticate: "Bearer"]
+                headers: [HTTPHeaderName.wwwAuthenticate: "Bearer"]
             )
         }
         return nil

@@ -329,13 +329,47 @@ final class MCPHTTPBridge: @unchecked Sendable {
         let request = MCP.HTTPRequest(method: method, headers: headers, body: body, path: path)
         Task {
             let response = await self.handler(request)
-            self.sendMCPResponse(response, on: connection)
+            await self.sendMCPResponse(response, on: connection)
         }
     }
 
-    private func sendMCPResponse(_ response: MCP.HTTPResponse, on connection: NWConnection) {
-        let body = response.bodyData ?? Data()
-        sendRawResponse(statusCode: response.statusCode, headers: response.headers, body: body, on: connection)
+    private func sendMCPResponse(_ response: MCP.HTTPResponse, on connection: NWConnection) async {
+        guard case .stream(let stream) = response.body else {
+            let body = response.bodyData ?? Data()
+            sendRawResponse(statusCode: response.statusCode, headers: response.headers, body: body, on: connection)
+            return
+        }
+        defer { connection.cancel() }
+        do {
+            let head = Self.responseHead(statusCode: response.statusCode, headers: response.headers)
+            try await Self.send(head, on: connection)
+            for try await chunk in stream {
+                try await Self.send(chunk, on: connection)
+            }
+        } catch {
+            return
+        }
+    }
+
+    private static func send(_ data: Data, on connection: NWConnection) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+            connection.send(content: data, completion: .contentProcessed { error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume()
+                }
+            })
+        }
+    }
+
+    private static func responseHead(statusCode: Int, headers: [String: String]) -> Data {
+        var headerText = "HTTP/1.1 \(statusCode) \(reasonPhrase(for: statusCode))\r\n"
+        for (key, value) in headers where key.lowercased() != "connection" {
+            headerText += "\(key): \(value)\r\n"
+        }
+        headerText += "Connection: close\r\n\r\n"
+        return Data(headerText.utf8)
     }
 
     private func sendRawResponse(
@@ -344,13 +378,9 @@ final class MCPHTTPBridge: @unchecked Sendable {
         body: Data,
         on connection: NWConnection
     ) {
-        var headerText = "HTTP/1.1 \(statusCode) \(Self.reasonPhrase(for: statusCode))\r\n"
-        for (key, value) in headers {
-            headerText += "\(key): \(value)\r\n"
-        }
-        headerText += "Content-Length: \(body.count)\r\n"
-        headerText += "Connection: close\r\n\r\n"
-        var payload = Data(headerText.utf8)
+        var headers = headers
+        headers["Content-Length"] = String(body.count)
+        var payload = Self.responseHead(statusCode: statusCode, headers: headers)
         payload.append(body)
 
         connection.send(content: payload, completion: .contentProcessed { _ in
