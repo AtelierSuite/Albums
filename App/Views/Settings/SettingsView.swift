@@ -117,7 +117,7 @@ struct SettingsView: View {
                     HStack {
                         Text(String(localized: "GitHub", table: "More"))
                         Spacer()
-                        Text(verbatim: "Atelier/Albums")
+                        Text(verbatim: "AtelierSuite/Albums")
                             .foregroundStyle(.secondary)
                     }
                 }
