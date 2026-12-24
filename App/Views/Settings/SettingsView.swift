@@ -113,7 +113,7 @@ struct SettingsView: View {
             }
             #endif
             Section {
-                Link(destination: URL(string: "https://github.com/Atelier/Albums")!) {
+                Link(destination: URL(string: "https://github.com/AtelierSuite/Albums")!) {
                     HStack {
                         Text(String(localized: "GitHub", table: "More"))
                         Spacer()

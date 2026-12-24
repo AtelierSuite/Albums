@@ -2,7 +2,7 @@ import SwiftUI
 
 struct AttributionsSettingsPane: View {
 
-    private static let sourceCodeURL = URL(string: "https://github.com/Atelier/Albums")!
+    private static let sourceCodeURL = URL(string: "https://github.com/AtelierSuite/Albums")!
 
     @Environment(\.openURL) private var openURL
     @State private var selection: Dependency.ID?
