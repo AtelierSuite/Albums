@@ -16,6 +16,7 @@ final class MCPHTTPBridge: @unchecked Sendable {
     private let lock = NSLock()
     private var listener: NWListener?
     private var activeConnections: [ObjectIdentifier: NWConnection] = [:]
+    private var activeTasks: [ObjectIdentifier: Task<Void, Never>] = [:]
 
     init(port: UInt16, handler: @escaping RequestHandler) {
         self.port = port
@@ -50,12 +51,17 @@ final class MCPHTTPBridge: @unchecked Sendable {
         let currentListener = listener
         listener = nil
         let connections = Array(activeConnections.values)
+        let tasks = Array(activeTasks.values)
         activeConnections.removeAll()
+        activeTasks.removeAll()
         lock.unlock()
 
         currentListener?.cancel()
         for connection in connections {
             connection.cancel()
+        }
+        for task in tasks {
+            task.cancel()
         }
     }
 
@@ -67,7 +73,9 @@ final class MCPHTTPBridge: @unchecked Sendable {
 
         connection.stateUpdateHandler = { [weak self] state in
             switch state {
-            case .cancelled, .failed:
+            case .failed:
+                connection.cancel()
+            case .cancelled:
                 self?.removeConnection(id)
             default:
                 break
@@ -80,7 +88,9 @@ final class MCPHTTPBridge: @unchecked Sendable {
     private func removeConnection(_ id: ObjectIdentifier) {
         lock.lock()
         activeConnections.removeValue(forKey: id)
+        let task = activeTasks.removeValue(forKey: id)
         lock.unlock()
+        task?.cancel()
     }
 
     private func receiveHeaders(on connection: NWConnection, buffer: Data) {
@@ -143,7 +153,7 @@ final class MCPHTTPBridge: @unchecked Sendable {
             path = rawTarget
         }
 
-        var headers: [String: String] = [:]
+        var headers: [(name: String, value: String)] = []
         var contentLength = 0
         var isChunked = false
 
@@ -151,7 +161,7 @@ final class MCPHTTPBridge: @unchecked Sendable {
             guard let colonIndex = line.firstIndex(of: ":") else { continue }
             let name = line[..<colonIndex].trimmingCharacters(in: .whitespaces)
             let value = line[line.index(after: colonIndex)...].trimmingCharacters(in: .whitespaces)
-            headers[name] = value
+            headers.append((name, value))
             let lowerName = name.lowercased()
             if lowerName == "content-length" {
                 contentLength = Int(value) ?? 0
@@ -200,7 +210,7 @@ final class MCPHTTPBridge: @unchecked Sendable {
         on connection: NWConnection,
         method: String,
         path: String,
-        headers: [String: String],
+        headers: [(name: String, value: String)],
         buffer: Data,
         expectedLength: Int
     ) {
@@ -239,7 +249,7 @@ final class MCPHTTPBridge: @unchecked Sendable {
         on connection: NWConnection,
         method: String,
         path: String,
-        headers: [String: String],
+        headers: [(name: String, value: String)],
         buffer: Data
     ) {
         if let decoded = Self.decodeChunkedBody(buffer) {
@@ -322,14 +332,35 @@ final class MCPHTTPBridge: @unchecked Sendable {
     private func dispatch(
         method: String,
         path: String,
-        headers: [String: String],
+        headers: [(name: String, value: String)],
         body: Data?,
         on connection: NWConnection
     ) {
-        let request = MCP.HTTPRequest(method: method, headers: headers, body: body, path: path)
-        Task {
+        let request = MCP.HTTPRequest(method: method, headerFields: headers, body: body, path: path)
+        let task = Task {
             let response = await self.handler(request)
             await self.sendMCPResponse(response, on: connection)
+        }
+        lock.lock()
+        let isActive = activeConnections[ObjectIdentifier(connection)] != nil
+        if isActive {
+            activeTasks[ObjectIdentifier(connection)] = task
+        }
+        lock.unlock()
+        guard isActive else {
+            task.cancel()
+            return
+        }
+        cancelOnDisconnect(connection)
+    }
+
+    private func cancelOnDisconnect(_ connection: NWConnection) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] _, _, isComplete, error in
+            if isComplete || error != nil {
+                connection.cancel()
+            } else {
+                self?.cancelOnDisconnect(connection)
+            }
         }
     }
 
