@@ -77,7 +77,7 @@ enum MCPAuthorizedFoldersStore {
 
         let picturesPath = URL(fileURLWithPath: home).appendingPathComponent("Pictures").standardizedFileURL.path
         if isPath(targetPath, inside: picturesPath) {
-            return try await body(targetURL)
+            return try await body(resolve(targetURL, inside: URL(fileURLWithPath: picturesPath)))
         }
 
         for folder in authorizedFolders where isPath(targetPath, inside: folder.path) {
@@ -90,10 +90,26 @@ enum MCPAuthorizedFoldersStore {
             ) else { continue }
             guard folderURL.startAccessingSecurityScopedResource() else { continue }
             defer { folderURL.stopAccessingSecurityScopedResource() }
-            return try await body(targetURL)
+            return try await body(resolve(targetURL, inside: folderURL))
         }
 
         throw MCPFolderAccessError.notAuthorized(targetPath)
+    }
+
+    static func resolve(_ url: URL, inside root: URL) throws -> URL {
+        guard let path = realPath(of: url), let rootPath = realPath(of: root) else {
+            throw MCPFolderAccessError.notFound(url.path)
+        }
+        guard isPath(path, inside: rootPath) else {
+            throw MCPFolderAccessError.notAuthorized(url.path)
+        }
+        return URL(fileURLWithPath: path)
+    }
+
+    private static func realPath(of url: URL) -> String? {
+        guard let resolved = realpath(url.path, nil) else { return nil }
+        defer { free(resolved) }
+        return String(cString: resolved)
     }
 
     // NSHomeDirectory() and ~ expansion point into the sandbox container, not the user's real home.
@@ -113,11 +129,14 @@ enum MCPAuthorizedFoldersStore {
 
 enum MCPFolderAccessError: LocalizedError, Sendable {
     case notAuthorized(String)
+    case notFound(String)
 
     var errorDescription: String? {
         switch self {
         case .notAuthorized(let path):
             "Path is outside ~/Pictures and authorized MCP import folders: \(path). Add the folder in Albums Settings > MCP."
+        case .notFound(let path):
+            "File not found: \(path)"
         }
     }
 }

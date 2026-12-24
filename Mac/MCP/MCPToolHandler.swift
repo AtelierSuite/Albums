@@ -237,8 +237,8 @@ struct MCPToolHandler: Sendable {
 
         let meta = try encodeJSONString(Self.picDict(pic))
         return CallTool.Result(content: [
-            .text(text: meta, annotations: nil, _meta: nil),
-            .image(data: data.base64EncodedString(), mimeType: "image/jpeg", annotations: nil, _meta: nil)
+            .text(meta),
+            .image(data, mimeType: "image/jpeg")
         ])
     }
 
@@ -282,8 +282,8 @@ struct MCPToolHandler: Sendable {
 
         let meta = try encodeJSONString(Self.picDict(pic))
         return CallTool.Result(content: [
-            .text(text: meta, annotations: nil, _meta: nil),
-            .image(data: finalData.base64EncodedString(), mimeType: mimeType, annotations: nil, _meta: nil)
+            .text(meta),
+            .image(finalData, mimeType: mimeType)
         ])
     }
 
@@ -650,14 +650,14 @@ struct MCPToolHandler: Sendable {
         skipDuplicates: Bool,
         dataActor: DataActor
     ) async throws -> SingleImportOutcome {
-        guard FileManager.default.fileExists(atPath: fileURL.path) else {
-            throw MCPToolError.notFound("File not found: \(fileURL.path)")
+        let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard values.isRegularFile == true, let fileSize = values.fileSize else {
+            throw MCPToolError.invalidArgument("Not a file: \(fileURL.path)")
         }
         let fileType = UTType(filenameExtension: fileURL.pathExtension)
         let baseName = customName ?? fileURL.deletingPathExtension().lastPathComponent
 
         if fileType?.conforms(to: .movie) == true {
-            let fileSize = (try? fileURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
             guard fileSize <= Self.maxVideoImportBytes else {
                 throw MCPToolError.invalidArgument("Video exceeds maximum size of 2 GB: \(fileURL.lastPathComponent)")
             }
@@ -666,7 +666,8 @@ struct MCPToolHandler: Sendable {
                 return SingleImportOutcome(picID: nil, name: baseName, mediaType: "video", skippedDuplicate: true)
             }
             let data = try Data(contentsOf: fileURL, options: .alwaysMapped)
-            let duration = (try? await AVURLAsset(url: fileURL).load(.duration))?.seconds ?? 0
+            let seconds = (try? await AVURLAsset(url: fileURL).load(.duration))?.seconds ?? 0
+            let duration = seconds.isFinite ? seconds : 0
             let ext = fileURL.pathExtension.lowercased()
             guard let id = await dataActor.createVideo(
                 baseName.isEmpty ? Pic.newVideoFilename() : baseName,
@@ -680,10 +681,10 @@ struct MCPToolHandler: Sendable {
             return SingleImportOutcome(picID: id, name: baseName, mediaType: "video", skippedDuplicate: false)
         }
 
-        let data = try Data(contentsOf: fileURL)
-        guard data.count <= Self.maxImportBytes else {
+        guard fileSize <= Self.maxImportBytes else {
             throw MCPToolError.invalidArgument("File exceeds maximum size of 50 MB: \(fileURL.lastPathComponent)")
         }
+        let data = try Data(contentsOf: fileURL)
         guard PlatformImage(data: data) != nil else {
             throw MCPToolError.invalidArgument("Unsupported media file: \(fileURL.lastPathComponent)")
         }
@@ -764,8 +765,8 @@ struct MCPToolHandler: Sendable {
                 }
                 do {
                     let outcome = try await importSingleFile(
-                        at: entry,
-                        customName: nil,
+                        at: MCPAuthorizedFoldersStore.resolve(entry, inside: folderURL),
+                        customName: entry.deletingPathExtension().lastPathComponent,
                         libraryID: libraryID,
                         albumID: destinationAlbumID,
                         albumName: destinationAlbumName,
@@ -827,8 +828,6 @@ struct MCPToolHandler: Sendable {
     private func decodeBase64Argument(_ value: Value?) -> Data? {
         guard let value else { return nil }
         switch value {
-        case .data(_, let data):
-            return data
         case .string(let raw):
             let cleaned: String
             if let commaIndex = raw.firstIndex(of: ","), raw.hasPrefix("data:") {
@@ -889,7 +888,7 @@ struct MCPToolHandler: Sendable {
         if let albumID = pic.containingAlbumID {
             dict["album_id"] = albumID
         }
-        if let duration = pic.duration {
+        if let duration = pic.duration, duration.isFinite {
             dict["duration"] = duration
         }
         if let ratio = pic.thumbnailAspectRatio {
@@ -921,11 +920,11 @@ struct MCPToolHandler: Sendable {
     }
 
     private func jsonResult(_ object: Any) throws -> CallTool.Result {
-        CallTool.Result(content: [.text(text: try encodeJSONString(object), annotations: nil, _meta: nil)])
+        CallTool.Result(content: [.text(try encodeJSONString(object))])
     }
 
     private func errorResult(_ message: String) -> CallTool.Result {
-        CallTool.Result(content: [.text(text: message, annotations: nil, _meta: nil)], isError: true)
+        CallTool.Result(content: [.text(message)], isError: true)
     }
 }
 
