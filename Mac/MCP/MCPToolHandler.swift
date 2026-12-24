@@ -764,8 +764,8 @@ struct MCPToolHandler: Sendable {
                 }
                 do {
                     let outcome = try await importSingleFile(
-                        at: entry,
-                        customName: nil,
+                        at: MCPAuthorizedFoldersStore.resolve(entry, inside: folderURL),
+                        customName: entry.deletingPathExtension().lastPathComponent,
                         libraryID: libraryID,
                         albumID: destinationAlbumID,
                         albumName: destinationAlbumName,
