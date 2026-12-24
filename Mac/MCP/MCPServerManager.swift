@@ -45,6 +45,7 @@ final class MCPServerManager {
     @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private var bridge: MCPHTTPBridge?
     @ObservationIgnored private var stopServer: (() -> Void)?
+    @ObservationIgnored private var closing: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private weak var navigation: NavigationManager?
     @ObservationIgnored private weak var auth: AuthenticationManager?
@@ -127,7 +128,7 @@ final class MCPServerManager {
         )
         let transport = StatelessHTTPServerTransport(validators: [
             OriginValidator.localhost(),
-            MCPBearerTokenValidator(expectedToken: authToken),
+            MCPBearerTokenValidator(expectedToken: { [weak self] in await self?.authToken }),
             AcceptHeaderValidator(mode: .requiresJSON),
             ContentTypeValidator(),
             ProtocolVersionValidator()
@@ -161,6 +162,22 @@ final class MCPServerManager {
             return await transport.handleRequest(request)
         }
 
+        self.bridge = bridge
+        stopServer = {
+            Task {
+                _ = await serverStart.result
+                await server.stop()
+            }
+        }
+        Task {
+            await closing?.value
+            guard generation == currentGeneration else { return }
+            listen(on: bridge, generation: currentGeneration, alertIfNotNotified: alertIfNotNotified)
+        }
+    }
+
+    private func listen(on bridge: MCPHTTPBridge, generation currentGeneration: Int, alertIfNotNotified: Bool) {
+        let currentPort = port
         do {
             try bridge.start { [weak self] state in
                 Task { @MainActor [weak self] in
@@ -173,7 +190,7 @@ final class MCPServerManager {
                         if !notified, alertIfNotNotified, self.generation == currentGeneration {
                             MCPNotifications.showRunningAlert(port: currentPort)
                         }
-                    case .failed(let error):
+                    case .failed(let error), .waiting(let error):
                         self.lastError = error.localizedDescription
                         self.stop()
                     case .cancelled:
@@ -183,25 +200,21 @@ final class MCPServerManager {
                     }
                 }
             }
-            self.bridge = bridge
-            self.stopServer = {
-                Task {
-                    _ = await serverStart.result
-                    await server.stop()
-                }
-            }
         } catch {
             lastError = error.localizedDescription
-            Task {
-                _ = await serverStart.result
-                await server.stop()
-            }
+            stop()
         }
     }
 
     func stop() {
         generation += 1
-        bridge?.stop()
+        if let bridge {
+            bridge.stop()
+            closing = Task { [closing] in
+                await closing?.value
+                await bridge.waitUntilClosed()
+            }
+        }
         bridge = nil
         stopServer?()
         stopServer = nil
@@ -213,10 +226,7 @@ final class MCPServerManager {
         let newToken = Self.generateToken()
         authToken = newToken
         Self.storeToken(newToken, defaults: defaults)
-        if bridge != nil {
-            stop()
-            start()
-        }
+        bridge?.disconnectClients()
     }
 
     func addAuthorizedFolder(_ url: URL) {
@@ -266,7 +276,7 @@ final class MCPServerManager {
 }
 
 private struct MCPBearerTokenValidator: HTTPRequestValidator {
-    let expectedToken: String
+    let expectedToken: @Sendable () async -> String?
 
     func validate(_ request: MCP.HTTPRequest, context: HTTPValidationContext) async -> MCP.HTTPResponse? {
         guard let header = request.value(forHeader: HTTPHeaderName.authorization),
@@ -278,7 +288,7 @@ private struct MCPBearerTokenValidator: HTTPRequestValidator {
             )
         }
         let provided = String(header.dropFirst("Bearer ".count))
-        guard constantTimeEqual(provided, expectedToken) else {
+        guard let expected = await expectedToken(), constantTimeEqual(provided, expected) else {
             return .error(
                 statusCode: 401,
                 .invalidRequest("Invalid Bearer token"),
