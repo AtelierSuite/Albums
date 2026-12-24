@@ -1,25 +1,40 @@
 import Foundation
 import MCP
 import Network
+import os
 
-final class MCPHTTPBridge: @unchecked Sendable {
+final class MCPHTTPBridge: Sendable {
 
     typealias RequestHandler = @Sendable (MCP.HTTPRequest) async -> MCP.HTTPResponse
     typealias StateHandler = @Sendable (NWListener.State) -> Void
 
-    private static let maxHeaderBytes = 65_536
-    private static let maxBodyBytes = 64 * 1024 * 1024
+    private struct Client {
+        let connection: NWConnection
+        var task: Task<Void, Never>?
+    }
+
+    private struct State {
+        var listener: NWListener?
+        var isStopped = false
+        var isClosed = false
+        var closeWaiters: [CheckedContinuation<Void, Never>] = []
+        var clients: [ObjectIdentifier: Client] = [:]
+    }
+
+    private static let maxConnections = 32
+    private static let sendPieceBytes = 256 * 1024
+    private static let maxDrainBytes = 8 * 1024 * 1024
+    private static let drainTimeout = Duration.seconds(2)
 
     private let port: UInt16
+    private let timeout: Duration
     private let handler: RequestHandler
     private let queue = DispatchQueue(label: "com.tsubuzaki.IllustMate.mcp.http", qos: .userInitiated)
-    private let lock = NSLock()
-    private var listener: NWListener?
-    private var activeConnections: [ObjectIdentifier: NWConnection] = [:]
-    private var activeTasks: [ObjectIdentifier: Task<Void, Never>] = [:]
+    private let state = OSAllocatedUnfairLock(initialState: State())
 
-    init(port: UInt16, handler: @escaping RequestHandler) {
+    init(port: UInt16, timeout: Duration = .seconds(30), handler: @escaping RequestHandler) {
         self.port = port
+        self.timeout = timeout
         self.handler = handler
     }
 
@@ -33,352 +48,214 @@ final class MCPHTTPBridge: @unchecked Sendable {
         // so bind loopback + port exclusively through `requiredLocalEndpoint`.
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: nwPort)
 
-        let newListener = try NWListener(using: parameters)
-        newListener.newConnectionHandler = { [weak self] connection in
-            self?.handleNewConnection(connection)
+        let listener = try NWListener(using: parameters)
+        listener.newConnectionHandler = { [weak self] connection in
+            guard let self else {
+                connection.cancel()
+                return
+            }
+            self.accept(connection)
         }
-        newListener.stateUpdateHandler = onStateChange
-
-        lock.lock()
-        listener = newListener
-        lock.unlock()
-
-        newListener.start(queue: queue)
+        listener.stateUpdateHandler = { [weak self] newState in
+            if case .cancelled = newState {
+                self?.didClose()
+            }
+            onStateChange(newState)
+        }
+        state.withLock { $0.listener = listener }
+        listener.start(queue: queue)
     }
 
     func stop() {
-        lock.lock()
-        let currentListener = listener
-        listener = nil
-        let connections = Array(activeConnections.values)
-        let tasks = Array(activeTasks.values)
-        activeConnections.removeAll()
-        activeTasks.removeAll()
-        lock.unlock()
-
-        currentListener?.cancel()
-        for connection in connections {
-            connection.cancel()
+        let listener = state.withLock { state in
+            state.isStopped = true
+            if state.listener == nil {
+                state.isClosed = true
+            }
+            return state.listener
         }
-        for task in tasks {
-            task.cancel()
+        listener?.cancel()
+        disconnectClients()
+    }
+
+    func waitUntilClosed() async {
+        await withCheckedContinuation { continuation in
+            let isClosed = state.withLock { state in
+                if !state.isClosed {
+                    state.closeWaiters.append(continuation)
+                }
+                return state.isClosed
+            }
+            if isClosed {
+                continuation.resume()
+            }
         }
     }
 
-    private func handleNewConnection(_ connection: NWConnection) {
-        let id = ObjectIdentifier(connection)
-        lock.lock()
-        activeConnections[id] = connection
-        lock.unlock()
+    func disconnectClients() {
+        let clients = state.withLock { state in
+            defer { state.clients = [:] }
+            return Array(state.clients.values)
+        }
+        for client in clients {
+            client.task?.cancel()
+            client.connection.cancel()
+        }
+    }
 
-        connection.stateUpdateHandler = { [weak self] state in
-            switch state {
+    private func didClose() {
+        let waiters = state.withLock { state in
+            defer { state.closeWaiters = [] }
+            state.isClosed = true
+            return state.closeWaiters
+        }
+        for waiter in waiters {
+            waiter.resume()
+        }
+    }
+
+    private func accept(_ connection: NWConnection) {
+        let id = ObjectIdentifier(connection)
+        let isAccepted = state.withLock { state in
+            guard !state.isStopped, state.clients.count < Self.maxConnections else { return false }
+            state.clients[id] = Client(connection: connection)
+            return true
+        }
+        guard isAccepted else {
+            connection.cancel()
+            return
+        }
+        connection.stateUpdateHandler = { [weak self] newState in
+            switch newState {
             case .failed:
                 connection.cancel()
             case .cancelled:
-                self?.removeConnection(id)
+                self?.state.withLock { $0.clients.removeValue(forKey: id) }?.task?.cancel()
+                connection.stateUpdateHandler = nil
             default:
                 break
             }
         }
         connection.start(queue: queue)
-        receiveHeaders(on: connection, buffer: Data())
-    }
-
-    private func removeConnection(_ id: ObjectIdentifier) {
-        lock.lock()
-        activeConnections.removeValue(forKey: id)
-        let task = activeTasks.removeValue(forKey: id)
-        lock.unlock()
-        task?.cancel()
-    }
-
-    private func receiveHeaders(on connection: NWConnection, buffer: Data) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, isComplete, error in
-            guard let self else {
-                connection.cancel()
-                return
-            }
-            if error != nil || (data == nil && isComplete) {
-                connection.cancel()
-                return
-            }
-            var accumulated = buffer
-            if let data {
-                accumulated.append(data)
-            }
-
-            let terminator = Data("\r\n\r\n".utf8)
-            guard let headerRange = accumulated.range(of: terminator) else {
-                if accumulated.count > Self.maxHeaderBytes || isComplete {
-                    self.sendRawResponse(
-                        statusCode: 400,
-                        headers: ["Content-Type": "application/json"],
-                        body: Data("{\"error\":\"Malformed HTTP headers\"}".utf8),
-                        on: connection
-                    )
-                    return
-                }
-                self.receiveHeaders(on: connection, buffer: accumulated)
-                return
-            }
-
-            let headerData = accumulated[accumulated.startIndex..<headerRange.lowerBound]
-            guard let headerString = String(data: headerData, encoding: .utf8) else {
-                connection.cancel()
-                return
-            }
-            let remainder = Data(accumulated[headerRange.upperBound...])
-            self.parseAndReadBody(headerString: headerString, initialBody: remainder, on: connection)
-        }
-    }
-
-    private func parseAndReadBody(headerString: String, initialBody: Data, on connection: NWConnection) {
-        let lines = headerString.components(separatedBy: "\r\n")
-        guard let requestLine = lines.first else {
-            connection.cancel()
-            return
-        }
-        let parts = requestLine.split(separator: " ", maxSplits: 2)
-        guard parts.count >= 2 else {
-            connection.cancel()
-            return
-        }
-        let method = String(parts[0])
-        let rawTarget = String(parts[1])
-        let path: String
-        if let queryIndex = rawTarget.firstIndex(of: "?") {
-            path = String(rawTarget[..<queryIndex])
-        } else {
-            path = rawTarget
-        }
-
-        var headers: [(name: String, value: String)] = []
-        var contentLength = 0
-        var isChunked = false
-
-        for line in lines.dropFirst() {
-            guard let colonIndex = line.firstIndex(of: ":") else { continue }
-            let name = line[..<colonIndex].trimmingCharacters(in: .whitespaces)
-            let value = line[line.index(after: colonIndex)...].trimmingCharacters(in: .whitespaces)
-            headers.append((name, value))
-            let lowerName = name.lowercased()
-            if lowerName == "content-length" {
-                contentLength = Int(value) ?? 0
-            } else if lowerName == "transfer-encoding", value.lowercased().contains("chunked") {
-                isChunked = true
-            }
-        }
-
-        if isChunked {
-            receiveChunkedBody(
-                on: connection,
-                method: method,
-                path: path,
-                headers: headers,
-                buffer: initialBody
-            )
-            return
-        }
-
-        if contentLength > Self.maxBodyBytes {
-            sendRawResponse(
-                statusCode: 413,
-                headers: ["Content-Type": "application/json"],
-                body: Data("{\"error\":\"Payload too large\"}".utf8),
-                on: connection
-            )
-            return
-        }
-
-        if initialBody.count >= contentLength {
-            let body = contentLength > 0 ? Data(initialBody.prefix(contentLength)) : nil
-            dispatch(method: method, path: path, headers: headers, body: body, on: connection)
-        } else {
-            receiveFixedBody(
-                on: connection,
-                method: method,
-                path: path,
-                headers: headers,
-                buffer: initialBody,
-                expectedLength: contentLength
-            )
-        }
-    }
-
-    private func receiveFixedBody(
-        on connection: NWConnection,
-        method: String,
-        path: String,
-        headers: [(name: String, value: String)],
-        buffer: Data,
-        expectedLength: Int
-    ) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, isComplete, error in
-            guard let self else {
-                connection.cancel()
-                return
-            }
-            if error != nil {
-                connection.cancel()
-                return
-            }
-            var accumulated = buffer
-            if let data {
-                accumulated.append(data)
-            }
-            if accumulated.count >= expectedLength {
-                let body = Data(accumulated.prefix(expectedLength))
-                self.dispatch(method: method, path: path, headers: headers, body: body, on: connection)
-            } else if isComplete {
-                connection.cancel()
-            } else {
-                self.receiveFixedBody(
-                    on: connection,
-                    method: method,
-                    path: path,
-                    headers: headers,
-                    buffer: accumulated,
-                    expectedLength: expectedLength
-                )
-            }
-        }
-    }
-
-    private func receiveChunkedBody(
-        on connection: NWConnection,
-        method: String,
-        path: String,
-        headers: [(name: String, value: String)],
-        buffer: Data
-    ) {
-        if let decoded = Self.decodeChunkedBody(buffer) {
-            dispatch(method: method, path: path, headers: headers, body: decoded, on: connection)
-            return
-        }
-        if buffer.count > Self.maxBodyBytes {
-            sendRawResponse(
-                statusCode: 413,
-                headers: ["Content-Type": "application/json"],
-                body: Data("{\"error\":\"Payload too large\"}".utf8),
-                on: connection
-            )
-            return
-        }
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, isComplete, error in
-            guard let self, error == nil else {
-                connection.cancel()
-                return
-            }
-            var accumulated = buffer
-            if let data {
-                accumulated.append(data)
-            }
-            if let decoded = Self.decodeChunkedBody(accumulated) {
-                self.dispatch(method: method, path: path, headers: headers, body: decoded, on: connection)
-            } else if isComplete {
-                self.sendRawResponse(
-                    statusCode: 400,
-                    headers: ["Content-Type": "application/json"],
-                    body: Data("{\"error\":\"Incomplete chunked body\"}".utf8),
-                    on: connection
-                )
-            } else {
-                self.receiveChunkedBody(
-                    on: connection,
-                    method: method,
-                    path: path,
-                    headers: headers,
-                    buffer: accumulated
-                )
-            }
-        }
-    }
-
-    private static func decodeChunkedBody(_ data: Data) -> Data? {
-        let crlf = Data("\r\n".utf8)
-        var result = Data()
-        var index = data.startIndex
-
-        while true {
-            guard let sizeEnd = data.range(of: crlf, in: index..<data.endIndex) else {
-                return nil
-            }
-            guard let sizeLine = String(data: data[index..<sizeEnd.lowerBound], encoding: .ascii) else {
-                return nil
-            }
-            let sizeHex = sizeLine.split(separator: ";", maxSplits: 1).first?
-                .trimmingCharacters(in: .whitespaces) ?? ""
-            guard let chunkSize = Int(sizeHex, radix: 16), chunkSize >= 0 else {
-                return nil
-            }
-            let chunkStart = sizeEnd.upperBound
-            if chunkSize == 0 {
-                let remaining = data[chunkStart...]
-                if remaining.starts(with: crlf) || remaining.range(of: Data("\r\n\r\n".utf8)) != nil {
-                    return result
-                }
-                return nil
-            }
-            guard let chunkEnd = data.index(chunkStart, offsetBy: chunkSize, limitedBy: data.endIndex),
-                  let afterCRLF = data.index(chunkEnd, offsetBy: 2, limitedBy: data.endIndex) else {
-                return nil
-            }
-            result.append(data[chunkStart..<chunkEnd])
-            index = afterCRLF
-        }
-    }
-
-    private func dispatch(
-        method: String,
-        path: String,
-        headers: [(name: String, value: String)],
-        body: Data?,
-        on connection: NWConnection
-    ) {
-        let request = MCP.HTTPRequest(method: method, headerFields: headers, body: body, path: path)
         let task = Task {
-            let response = await self.handler(request)
-            await self.sendMCPResponse(response, on: connection)
+            try? await self.serve(connection)
+            connection.cancel()
         }
-        lock.lock()
-        let isActive = activeConnections[ObjectIdentifier(connection)] != nil
-        if isActive {
-            activeTasks[ObjectIdentifier(connection)] = task
+        let isActive = state.withLock { state in
+            state.clients[id]?.task = task
+            return state.clients[id] != nil
         }
-        lock.unlock()
-        guard isActive else {
+        if !isActive {
             task.cancel()
-            return
         }
-        cancelOnDisconnect(connection)
     }
 
-    private func cancelOnDisconnect(_ connection: NWConnection) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] _, _, isComplete, error in
+    private func serve(_ connection: NWConnection) async throws {
+        let request: MCPHTTPRequest
+        do {
+            guard let received = try await limited(connection, to: timeout, {
+                try await Self.receiveRequest(from: connection)
+            }) else { return }
+            request = received
+        } catch let refusal as MCPHTTPReader.Refusal {
+            try await refuse(refusal, on: connection)
+            return
+        }
+        Self.cancelOnDisconnect(connection)
+        let response = await handler(MCP.HTTPRequest(
+            method: request.method,
+            headerFields: request.headers,
+            body: request.body.isEmpty ? nil : request.body,
+            path: request.path
+        ))
+        try Task.checkCancellation()
+        try await send(response, on: connection)
+    }
+
+    private func refuse(_ refusal: MCPHTTPReader.Refusal, on connection: NWConnection) async throws {
+        let error = Self.reasonPhrase(for: refusal.status)
+        try await send(.data(
+            Data("{\"error\":\"\(error)\"}".utf8),
+            statusCode: refusal.status,
+            headers: ["Content-Type": "application/json"]
+        ), on: connection)
+        // Closing with unread input resets the connection, and the client loses the answer.
+        try await limited(connection, to: Self.drainTimeout) {
+            var drained = 0
+            while drained < Self.maxDrainBytes, let data = try await Self.receive(from: connection) {
+                drained += data.count
+            }
+        }
+    }
+
+    private func send(_ response: MCP.HTTPResponse, on connection: NWConnection) async throws {
+        var headers = response.headers
+        guard case .stream(let stream) = response.body else {
+            let body = response.bodyData ?? Data()
+            headers["Content-Length"] = String(body.count)
+            let payload = Self.responseHead(statusCode: response.statusCode, headers: headers) + body
+            try await sendInPieces(payload, on: connection)
+            return
+        }
+        let head = Self.responseHead(statusCode: response.statusCode, headers: headers)
+        try await sendInPieces(head, on: connection)
+        for try await chunk in stream {
+            try await sendInPieces(chunk, on: connection)
+        }
+    }
+
+    private func sendInPieces(_ data: Data, on connection: NWConnection) async throws {
+        var start = data.startIndex
+        while start < data.endIndex {
+            let end = data.index(start, offsetBy: Self.sendPieceBytes, limitedBy: data.endIndex) ?? data.endIndex
+            let piece = data[start..<end]
+            try await limited(connection, to: timeout) { try await Self.send(piece, on: connection) }
+            start = end
+        }
+    }
+
+    private func limited<T: Sendable>(
+        _ connection: NWConnection,
+        to duration: Duration,
+        _ body: () async throws -> T
+    ) async throws -> T {
+        let deadline = Task {
+            guard (try? await Task.sleep(for: duration)) != nil else { return }
+            connection.cancel()
+        }
+        defer { deadline.cancel() }
+        return try await body()
+    }
+
+    private static func receiveRequest(from connection: NWConnection) async throws -> MCPHTTPRequest? {
+        var reader = MCPHTTPReader()
+        while let data = try await receive(from: connection) {
+            if let request = try reader.append(data) { return request }
+        }
+        return nil
+    }
+
+    private static func cancelOnDisconnect(_ connection: NWConnection) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { _, _, isComplete, error in
             if isComplete || error != nil {
                 connection.cancel()
             } else {
-                self?.cancelOnDisconnect(connection)
+                cancelOnDisconnect(connection)
             }
         }
     }
 
-    private func sendMCPResponse(_ response: MCP.HTTPResponse, on connection: NWConnection) async {
-        guard case .stream(let stream) = response.body else {
-            let body = response.bodyData ?? Data()
-            sendRawResponse(statusCode: response.statusCode, headers: response.headers, body: body, on: connection)
-            return
-        }
-        defer { connection.cancel() }
-        do {
-            let head = Self.responseHead(statusCode: response.statusCode, headers: response.headers)
-            try await Self.send(head, on: connection)
-            for try await chunk in stream {
-                try await Self.send(chunk, on: connection)
+    private static func receive(from connection: NWConnection) async throws -> Data? {
+        try await withCheckedThrowingContinuation { continuation in
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 262_144) { data, _, _, error in
+                if let data, !data.isEmpty {
+                    continuation.resume(returning: data)
+                } else if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: nil)
+                }
             }
-        } catch {
-            return
         }
     }
 
@@ -403,22 +280,6 @@ final class MCPHTTPBridge: @unchecked Sendable {
         return Data(headerText.utf8)
     }
 
-    private func sendRawResponse(
-        statusCode: Int,
-        headers: [String: String],
-        body: Data,
-        on connection: NWConnection
-    ) {
-        var headers = headers
-        headers["Content-Length"] = String(body.count)
-        var payload = Self.responseHead(statusCode: statusCode, headers: headers)
-        payload.append(body)
-
-        connection.send(content: payload, completion: .contentProcessed { _ in
-            connection.cancel()
-        })
-    }
-
     private static func reasonPhrase(for statusCode: Int) -> String {
         switch statusCode {
         case 200: "OK"
@@ -431,6 +292,9 @@ final class MCPHTTPBridge: @unchecked Sendable {
         case 406: "Not Acceptable"
         case 413: "Payload Too Large"
         case 415: "Unsupported Media Type"
+        case 421: "Misdirected Request"
+        case 431: "Request Header Fields Too Large"
+        case 501: "Not Implemented"
         default: "Internal Server Error"
         }
     }
