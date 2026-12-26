@@ -3,7 +3,7 @@ import AVKit
 import Photos
 import SwiftUI
 
-struct PhotosAssetViewer: View {
+struct PhotosAssetViewer: ViewerLayout {
 
     @Environment(\.verticalSizeClass) var verticalSizeClass
     @Environment(PhotosViewerManager.self) var photosViewer

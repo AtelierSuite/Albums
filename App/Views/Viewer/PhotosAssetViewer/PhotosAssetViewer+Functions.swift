@@ -40,45 +40,10 @@ extension PhotosAssetViewer {
         }
     }
 
-    @ViewBuilder
     var mainContent: some View {
-        if isLandscape {
-            HStack(spacing: 0.0) {
-                if photosViewer.allAssets.count > 1 {
-                    PhotosAssetCarouselStrip(axis: .vertical)
-                        .padding(.vertical, fitToScreen ? 0.0 : -8.0)
-                        .hiddenWhileZoomed(magnification > 1.0, toward: .leading)
-                }
-                imageContent
-                    .zIndex(1)
-            }
-            .padding(fitToScreen ? 0.0 : 8.0)
-            .padding(.leading, fitToScreen ? 0.0 : 40.0)
-        } else {
-            VStack(alignment: .center, spacing: 0.0) {
-                imageContent
-                    .zIndex(1)
-
-                if photosViewer.allAssets.count > 1 {
-                    PhotosAssetCarouselStrip()
-                        .padding(.top, fitToScreen ? 12.0 : 0.0)
-                        .padding(.horizontal, fitToScreen ? 0.0 : -20.0)
-                        .hiddenWhileZoomed(magnification > 1.0, toward: .bottom)
-                }
-            }
-            .padding([.top, .horizontal], fitToScreen ? 0.0 : 20.0)
-            #if os(macOS)
-            .padding(.bottom, 16.0)
-            #endif
+        viewerLayout(showsCarousel: photosViewer.allAssets.count > 1, content: imageContent) { axis in
+            PhotosAssetCarouselStrip(axis: axis)
         }
-    }
-
-    var imageCornerRadius: CGFloat {
-        fitToScreen ? 0.0 : 8.0
-    }
-
-    var imageShadowOpacity: CGFloat {
-        fitToScreen ? 0.0 : 0.2
     }
 
     var imageContent: some View {
@@ -110,17 +75,8 @@ extension PhotosAssetViewer {
             .scaledToFit()
             .clipShape(.rect(cornerRadius: imageCornerRadius))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.top, fitToScreen ? 0.0 : (isLandscape ? 4.0 : 20.0))
-            .padding(.bottom, fitToScreen || isLandscape ? 0.0 : 20.0)
+            .padding(imageInsets)
             .shadow(color: .black.opacity(imageShadowOpacity), radius: 4.0, x: 0.0, y: 4.0)
-    }
-
-    var swipeHitInsets: EdgeInsets {
-        guard !fitToScreen else { return EdgeInsets() }
-        if isLandscape {
-            return EdgeInsets(top: 8.0, leading: 0.0, bottom: 8.0, trailing: 8.0)
-        }
-        return EdgeInsets(top: 20.0, leading: 20.0, bottom: 0.0, trailing: 20.0)
     }
 
     var downloadStatusOverlay: some View {
@@ -158,8 +114,7 @@ extension PhotosAssetViewer {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.top, fitToScreen ? 0.0 : (isLandscape ? 4.0 : 20.0))
-        .padding(.bottom, fitToScreen || isLandscape ? 0.0 : 20.0)
+        .padding(imageInsets)
         .zIndex(1)
         .onTapGesture {
             withAnimation(.smooth.speed(2)) {
@@ -190,17 +145,7 @@ extension PhotosAssetViewer {
         }
         .overlay(alignment: .bottomLeading) {
             if showImageSize, magnification == 1.0, let displayedImage = photosViewer.displayedImage {
-                HStack(alignment: .center, spacing: 2.0) {
-                    Text(verbatim: "\(Int(displayedImage.size.width * displayedImage.scale))")
-                    Text(verbatim: "×")
-                    Text(verbatim: "\(Int(displayedImage.size.height * displayedImage.scale))")
-                }
-                .font(.caption)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(.bar, in: .capsule)
-                .padding(8)
-                .transition(.opacity)
+                ViewerResolutionBadge(image: displayedImage)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -209,8 +154,7 @@ extension PhotosAssetViewer {
         } action: { newSize in
             photoContainerSize = newSize
         }
-        .padding(.top, fitToScreen ? 0.0 : (isLandscape ? 4.0 : 20.0))
-        .padding(.bottom, fitToScreen || isLandscape ? 0.0 : 20.0)
+        .padding(imageInsets)
         .shadow(color: .black.opacity(imageShadowOpacity), radius: 4.0, x: 0.0, y: 4.0)
         .zoomable(scale: $magnification,
                   contentSize: aspectFitSize(currentImage?.size ?? .zero, in: photoContainerSize),

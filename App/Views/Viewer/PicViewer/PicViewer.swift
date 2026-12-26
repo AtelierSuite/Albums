@@ -3,7 +3,7 @@ import AVKit
 import Engine
 import SwiftUI
 
-struct PicViewer: View {
+struct PicViewer: ViewerLayout {
 
     @Environment(\.verticalSizeClass) var verticalSizeClass
     @Environment(\.dismiss) var dismiss
