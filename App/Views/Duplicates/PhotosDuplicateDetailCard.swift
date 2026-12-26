@@ -90,9 +90,7 @@ struct PhotosDuplicateDetailCard: View {
             let formatter = ByteCountFormatter()
             formatter.allowedUnits = [.useKB, .useMB]
             formatter.countStyle = .file
-            DispatchQueue.main.async {
-                self.fileSize = formatter.string(fromByteCount: sizeValue)
-            }
+            self.fileSize = formatter.string(fromByteCount: sizeValue)
         }
     }
 }

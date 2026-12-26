@@ -71,11 +71,9 @@ struct DuplicateResultsView: View {
                     Task {
                         let idsToDelete = allSelectedIDs
                         await scanManager.dataActor.moveToRecentlyDeleted(picIDs: Array(idsToDelete))
-                        await MainActor.run {
-                            withAnimation(.smooth.speed(2.0)) {
-                                scanManager.removePics(withIDs: idsToDelete)
-                                selectedForDeletion = [:]
-                            }
+                        withAnimation(.smooth.speed(2.0)) {
+                            scanManager.removePics(withIDs: idsToDelete)
+                            selectedForDeletion = [:]
                         }
                     }
                 }
@@ -148,10 +146,8 @@ struct DuplicateGroupSection: View {
             Button("Shared.Yes", role: .destructive) {
                 Task {
                     await dataActor.moveToRecentlyDeleted(picIDs: Array(selectedForDeletion))
-                    await MainActor.run {
-                        withAnimation(.smooth.speed(2.0)) {
-                            onDelete(selectedForDeletion)
-                        }
+                    withAnimation(.smooth.speed(2.0)) {
+                        onDelete(selectedForDeletion)
                     }
                     selectedForDeletion = []
                 }

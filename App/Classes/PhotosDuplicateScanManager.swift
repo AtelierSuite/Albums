@@ -75,7 +75,9 @@ class PhotosDuplicateScanManager {
         let scopedIDSet = Set(assets.map(\.localIdentifier))
         let scopedHashes = allHashes.filter { scopedIDSet.contains($0.0) }
 
-        let groups = findDuplicateGroups(hashes: scopedHashes, threshold: Int(hammingThreshold.rounded()))
+        let groups = DuplicateScanManager.findDuplicateGroups(
+            hashes: scopedHashes, threshold: Int(hammingThreshold.rounded())
+        )
 
         let assetsByID = Dictionary(uniqueKeysWithValues: assets.map { ($0.localIdentifier, $0) })
 
@@ -166,49 +168,5 @@ class PhotosDuplicateScanManager {
                 continuation.resume(returning: result)
             }
         }
-    }
-
-    // MARK: - Union-Find Grouping
-
-    private func findDuplicateGroups(
-        hashes: [(String, UInt64)],
-        threshold: Int
-    ) -> [[(String, UInt64)]] {
-        let count = hashes.count
-        guard count > 1 else { return [] }
-
-        var parent = Array(0..<count)
-
-        func find(_ index: Int) -> Int {
-            var index = index
-            while parent[index] != index {
-                parent[index] = parent[parent[index]]
-                index = parent[index]
-            }
-            return index
-        }
-
-        func union(_ lhs: Int, _ rhs: Int) {
-            let rootLHS = find(lhs)
-            let rootRHS = find(rhs)
-            if rootLHS != rootRHS { parent[rootLHS] = rootRHS }
-        }
-
-        for idx in 0..<count {
-            for jdx in (idx + 1)..<count {
-                let dist = DHash.hammingDistance(hashes[idx].1, hashes[jdx].1)
-                if dist <= threshold {
-                    union(idx, jdx)
-                }
-            }
-        }
-
-        var groups: [Int: [(String, UInt64)]] = [:]
-        for idx in 0..<count {
-            let root = find(idx)
-            groups[root, default: []].append(hashes[idx])
-        }
-
-        return Array(groups.values.filter { $0.count >= 2 })
     }
 }
