@@ -33,6 +33,9 @@ enum AlbumEntityResolver {
     }
 
     static func find(id: String, preferringLibraryID libraryID: String) -> (id: String, libraryID: String, name: String)? {
+        guard !PhotostandDatabase.isAppLocked else {
+            return (id, libraryID, String(localized: "Widget.Placeholder.Locked", table: "Widgets"))
+        }
         if id == PhotostandDatabase.rootAlbumID {
             return (id, libraryID, rootAlbumName)
         }
