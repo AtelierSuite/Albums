@@ -45,16 +45,6 @@ extension AlbumView {
         }
     }
 
-    func importLoadedFiles(_ files: [(filename: String, data: Data)]) {
-        let job = makeImportJob(for: currentAlbum)
-        isImportingPhotos = true
-        Task {
-            let staged = await Self.stage(files: files, for: job, albumID: job.destinationAlbumID)
-            _ = await ImportManager.shared.run(staged)
-            isImportingPhotos = false
-        }
-    }
-
     func importDroppedImages(_ images: [Image], into album: Album? = nil) {
         let job = makeImportJob(for: album ?? currentAlbum)
         isImportingPhotos = true
@@ -66,7 +56,7 @@ extension AlbumView {
                 }
             }
             let staged = await Self.stage(files: files, for: job, albumID: job.destinationAlbumID)
-            _ = await ImportManager.shared.run(staged)
+            _ = await ImportManager.shared.run(staged, unavailableCount: images.count - staged.items.count)
             isImportingPhotos = false
         }
     }
@@ -76,7 +66,7 @@ extension AlbumView {
         isImportingPhotos = true
         Task {
             let staged = await Self.stage(urls: urls, for: job, albumID: job.destinationAlbumID)
-            _ = await ImportManager.shared.run(staged)
+            _ = await ImportManager.shared.run(staged, unavailableCount: urls.count - staged.items.count)
             isImportingPhotos = false
         }
     }

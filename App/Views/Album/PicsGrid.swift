@@ -3,8 +3,6 @@ import SwiftUI
 
 struct PicsGrid<Content: View>: View {
 
-    @Environment(\.colorScheme) var colorScheme
-
     var namespace: Namespace.ID
 
     var pics: [Pic]
@@ -166,18 +164,11 @@ struct PicsGrid<Content: View>: View {
                 Divider()
             }
             Button("Shared.Copy", systemImage: "doc.on.doc") {
-                Task {
-                    if let data = await DataActor.shared.imageData(forPicWithID: pic.id),
-                       let image = PlatformImage(data: data) {
-                        UIPasteboard.general.image = image
-                        Haptics.notify(.success)
-                        CopiedToast.showCopied()
-                    }
-                }
+                copy(pic)
             }
-            ShareLink(item: PicShareable(picID: pic.id),
+            ShareLink(item: PicShareable(pic: pic),
                       preview: SharePreview(pic.name,
-                                            image: PicShareable(picID: pic.id))) {
+                                            image: PicShareable(pic: pic))) {
                 Label("Shared.Share", systemImage: "square.and.arrow.up")
             }
             pinMenuItem(for: pic)
@@ -204,6 +195,17 @@ struct PicsGrid<Content: View>: View {
                     onDelete(pic)
                 }
             }
+        }
+    }
+
+    private func copy(_ pic: Pic) {
+        Task {
+            guard let data = await PicOriginalExporter.imageData(
+                forPicID: pic.id, in: DataActor.shared.collectionID
+            ), let image = PlatformImage(data: data) else { return }
+            UIPasteboard.general.image = image
+            Haptics.notify(.success)
+            CopiedToast.showCopied()
         }
     }
 
@@ -314,16 +316,43 @@ extension PicsGrid {
 
 struct PicShareable: Transferable {
     let picID: String
+    let name: String
+    let isVideo: Bool
+
+    init(pic: Pic) {
+        picID = pic.id
+        name = pic.name
+        isVideo = pic.isVideo
+    }
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .png) { shareable in
-            if let data = await DataActor.shared.imageData(forPicWithID: shareable.picID),
-               let image = PlatformImage(data: data),
-               let pngData = image.pngData() {
-                return pngData
+            guard let data = await PicOriginalExporter.imageData(
+                forPicID: shareable.picID, in: DataActor.shared.collectionID
+            ), let pngData = PlatformImage(data: data)?.pngData() else {
+                throw PicExportError.unavailable
             }
-            return Data()
+            return pngData
         }
+        .exportingCondition { !$0.isVideo }
+        FileRepresentation(exportedContentType: .movie) { shareable in
+            guard let url = await PicOriginalExporter.videoFileURL(
+                forPicID: shareable.picID, name: shareable.name
+            ) else {
+                throw PicExportError.unavailable
+            }
+            return SentTransferredFile(url)
+        }
+        .exportingCondition { $0.isVideo }
+        ProxyRepresentation { shareable in
+            guard let url = await PicOriginalExporter.videoFileURL(
+                forPicID: shareable.picID, name: shareable.name
+            ) else {
+                throw PicExportError.unavailable
+            }
+            return url
+        }
+        .exportingCondition { $0.isVideo }
     }
 }
 

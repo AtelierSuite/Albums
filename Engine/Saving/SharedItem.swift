@@ -37,7 +37,15 @@ public enum SharedItem: Sendable {
     @MainActor
     private static func load(_ provider: NSItemProvider) async -> SharedItem? {
         if provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) {
-            return await fileCopy(from: provider, type: .movie).map { .video($0) }
+            if let copy = await fileCopy(from: provider, type: .movie) {
+                return .video(copy)
+            }
+            guard let url = await url(from: provider), url.isFileURL else { return nil }
+            let didStartAccessing = url.startAccessingSecurityScopedResource()
+            defer {
+                if didStartAccessing { url.stopAccessingSecurityScopedResource() }
+            }
+            return temporaryCopy(of: url).map { .video($0) }
         }
         if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier),
            let data = await imageData(from: provider) {
@@ -117,23 +125,22 @@ public enum SharedItem: Sendable {
     // The URL handed to the completion handler is deleted as soon as it returns.
     @MainActor
     private static func fileCopy(from provider: NSItemProvider, type: UTType) async -> URL? {
-        let copiesDirectory = temporaryCopiesDirectory
-        return await withCheckedContinuation { continuation in
+        await withCheckedContinuation { continuation in
             _ = provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, _ in
-                guard let url else {
-                    continuation.resume(returning: nil)
-                    return
-                }
-                let directory = copiesDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-                let copy = directory.appendingPathComponent(url.lastPathComponent)
-                do {
-                    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                    try FileManager.default.copyItem(at: url, to: copy)
-                    continuation.resume(returning: copy)
-                } catch {
-                    continuation.resume(returning: nil)
-                }
+                continuation.resume(returning: url.flatMap { temporaryCopy(of: $0) })
             }
+        }
+    }
+
+    private static func temporaryCopy(of url: URL) -> URL? {
+        let directory = temporaryCopiesDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let copy = directory.appendingPathComponent(url.lastPathComponent)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: url, to: copy)
+            return copy
+        } catch {
+            return nil
         }
     }
 }

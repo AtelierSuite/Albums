@@ -9,7 +9,7 @@ struct AlbumMediaImportModifier: ViewModifier {
     @Binding var isFileImporterPresented: Bool
     var onPhotosSelected: ([PhotosPickerItem]) -> Void
     var onVideosSelected: ([PhotosPickerItem]) -> Void
-    var onFilesImported: ([(filename: String, data: Data)]) -> Void
+    var onFilesImported: ([URL]) -> Void
 
     func body(content: Content) -> some View {
         content

@@ -15,12 +15,16 @@ struct PhotosFolderImportPickerView: View {
     @State var isImporting: Bool = false
     @State var isImportCompleted: Bool = false
     @State var importCompletedCount: Int = 0
+    @State var importFailedCount: Int = 0
 
     var body: some View {
         Group {
             if isImportCompleted {
                 VStack {
-                    StatusView(type: .success, title: .importCompleted(count: importCompletedCount))
+                    StatusView(type: .success, title: .importCompleted(count: importCompletedCount),
+                               message: importFailedCount > 0
+                                   ? .custom("Import.Failed.\(importFailedCount)", tableName: "Import")
+                                   : nil)
                     Button {
                         onDismiss()
                     } label: {
@@ -45,7 +49,7 @@ struct PhotosFolderImportPickerView: View {
                 case .authorized, .limited:
                     folderListView
                 case .denied, .restricted:
-                    deniedView
+                    PhotosAccessDeniedView()
                 default:
                     ProgressView()
                         .macSpinnerSize()
@@ -62,33 +66,12 @@ struct PhotosFolderImportPickerView: View {
         )
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(isImporting || isImportCompleted)
-        .navigationDestination(for: PHCollectionListWrapper.self) { wrapper in
+        .navigationDestination(for: PHObjectWrapper<PHCollectionList>.self) { wrapper in
             PhotosFolderImportPickerView(
-                folder: wrapper.collectionList,
+                folder: wrapper.object,
                 selectedAlbum: selectedAlbum,
                 onDismiss: onDismiss
             )
         }
-    }
-
-    var deniedView: some View {
-        VStack(spacing: 16.0) {
-            Image(systemName: "photo.badge.exclamationmark")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 64.0, height: 64.0)
-                .foregroundStyle(.secondary)
-            Text("Import.PhotosAccessDenied", tableName: "Import")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-            Button(String(localized: "Import.OpenSettings", table: "Import")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
-                }
-            }
-            .buttonStyle(.glassProminent)
-            .buttonBorderShape(.capsule)
-        }
-        .padding(40.0)
     }
 }

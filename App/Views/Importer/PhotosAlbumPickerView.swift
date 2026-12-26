@@ -21,7 +21,7 @@ struct PhotosAlbumPickerView: View {
                 case .authorized, .limited:
                     albumListView
                 case .denied, .restricted:
-                    deniedView
+                    PhotosAccessDeniedView()
                 default:
                     ProgressView()
                         .macSpinnerSize()
@@ -37,16 +37,16 @@ struct PhotosAlbumPickerView: View {
             : (folder?.localizedTitle ?? String(localized: "Import.Albums.Untitled", table: "Import"))
         )
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: PHAssetCollectionWrapper.self) { wrapper in
+        .navigationDestination(for: PHObjectWrapper<PHAssetCollection>.self) { wrapper in
             PhotosAssetGridView(
-                collection: wrapper.collection,
+                collection: wrapper.object,
                 selectedAlbum: selectedAlbum,
                 onDismiss: onDismiss
             )
         }
-        .navigationDestination(for: PHCollectionListWrapper.self) { wrapper in
+        .navigationDestination(for: PHObjectWrapper<PHCollectionList>.self) { wrapper in
             PhotosAlbumPickerView(
-                folder: wrapper.collectionList,
+                folder: wrapper.object,
                 selectedAlbum: selectedAlbum,
                 onDismiss: onDismiss
             )
@@ -78,79 +78,23 @@ struct PhotosAlbumPickerView: View {
         }
     }
 
-    @ViewBuilder
     private func albumRow(for collection: PHAssetCollection) -> some View {
-        NavigationLink(value: PHAssetCollectionWrapper(collection: collection)) {
-            HStack(spacing: 12.0) {
-                albumThumbnail(for: collection)
-                VStack(alignment: .leading, spacing: 2.0) {
-                    Text(collection.localizedTitle ?? String(localized: "Import.Albums.Untitled", table: "Import"))
-                    Text(mediaCountText(in: collection))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
+        NavigationLink(value: PHObjectWrapper(object: collection)) {
+            PhotosAlbumPickerRow(collection: collection)
         }
         .tint(.primary)
     }
 
     @ViewBuilder
     private func folderRow(for folder: PHCollectionList) -> some View {
-        NavigationLink(value: PHCollectionListWrapper(collectionList: folder)) {
+        NavigationLink(value: PHObjectWrapper(object: folder)) {
             HStack(spacing: 12.0) {
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(Color(.systemGray5))
-                    .frame(width: 32, height: 32)
-                    .overlay {
-                        Image(systemName: "folder")
-                            .foregroundStyle(.secondary)
-                    }
+                PhotosPickerRowIcon(systemImage: "folder")
                 Text(folder.localizedTitle ?? String(localized: "Import.Albums.Untitled", table: "Import"))
                 Spacer()
             }
         }
         .tint(.primary)
-    }
-
-    @ViewBuilder
-    private func albumThumbnail(for collection: PHAssetCollection) -> some View {
-        if let firstAsset = firstAsset(in: collection) {
-            PhotoThumbnailView(asset: firstAsset, size: CGSize(width: 56, height: 56))
-                .frame(width: 32, height: 32)
-                .clipShape(.rect(cornerRadius: 4))
-        } else {
-            RoundedRectangle(cornerRadius: 4)
-                .fill(Color(.systemGray5))
-                .frame(width: 32, height: 32)
-                .overlay {
-                    Image(systemName: "photo.on.rectangle")
-                        .foregroundStyle(.secondary)
-                }
-        }
-    }
-
-    // MARK: - Denied View
-
-    private var deniedView: some View {
-        VStack(spacing: 16.0) {
-            Image(systemName: "photo.badge.exclamationmark")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 64.0, height: 64.0)
-                .foregroundStyle(.secondary)
-            Text("Import.PhotosAccessDenied", tableName: "Import")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-            Button(String(localized: "Import.OpenSettings", table: "Import")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
-                }
-            }
-            .buttonStyle(.glassProminent)
-            .buttonBorderShape(.capsule)
-        }
-        .padding(40.0)
     }
 
     // MARK: - Helpers
@@ -161,55 +105,7 @@ struct PhotosAlbumPickerView: View {
     }
 
     private func fetchAlbums() {
-        var collected: [PHCollectionItem] = []
-
-        if let folder {
-            let result = PHCollection.fetchCollections(in: folder, options: nil)
-            result.enumerateObjects { collection, _, _ in
-                if let album = collection as? PHAssetCollection {
-                    collected.append(.album(album))
-                } else if let subfolder = collection as? PHCollectionList {
-                    collected.append(.folder(subfolder))
-                }
-            }
-        } else {
-            let topLevelResult = PHCollectionList.fetchTopLevelUserCollections(with: nil)
-            topLevelResult.enumerateObjects { collection, _, _ in
-                if let album = collection as? PHAssetCollection {
-                    collected.append(.album(album))
-                } else if let subfolder = collection as? PHCollectionList {
-                    collected.append(.folder(subfolder))
-                }
-            }
-        }
-
-        items = collected.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        items = PhotosManager.collections(in: folder)
         hasFetched = true
-    }
-
-    private func mediaCountText(in collection: PHAssetCollection) -> String {
-        let photoOptions = PHFetchOptions()
-        photoOptions.predicate = NSPredicate(format: "mediaType = %d", PHAssetMediaType.image.rawValue)
-        let photoCount = PHAsset.fetchAssets(in: collection, options: photoOptions).count
-
-        let videoOptions = PHFetchOptions()
-        videoOptions.predicate = NSPredicate(format: "mediaType = %d", PHAssetMediaType.video.rawValue)
-        let videoCount = PHAsset.fetchAssets(in: collection, options: videoOptions).count
-
-        var parts: [String] = []
-        if photoCount > 0 {
-            parts.append(String(localized: "Import.Count.Photos.\(photoCount)", table: "Import"))
-        }
-        if videoCount > 0 {
-            parts.append(String(localized: "Import.Count.Videos.\(videoCount)", table: "Import"))
-        }
-        return parts.isEmpty ? "0" : parts.joined(separator: ", ")
-    }
-
-    private func firstAsset(in collection: PHAssetCollection) -> PHAsset? {
-        let fetchOptions = PHFetchOptions()
-        fetchOptions.fetchLimit = 1
-        fetchOptions.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        return PHAsset.fetchAssets(in: collection, options: fetchOptions).firstObject
     }
 }

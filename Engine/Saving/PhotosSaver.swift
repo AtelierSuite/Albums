@@ -64,13 +64,16 @@ public enum PhotosSaver {
         return albums.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
-    public static func createAlbum(named title: String, in folder: PHCollectionList?) async throws {
+    public static func createAlbum(named title: String, in folder: PHCollectionList?) async throws -> String? {
+        var identifier: String?
         try await PHPhotoLibrary.shared().performChanges {
             let request = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: title)
             if let folder, let folderRequest = PHCollectionListChangeRequest(for: folder) {
                 folderRequest.addChildCollections([request.placeholderForCreatedAssetCollection] as NSArray)
             }
+            identifier = request.placeholderForCreatedAssetCollection.localIdentifier
         }
+        return identifier
     }
 
     public static func save(imageData: Data) async throws {

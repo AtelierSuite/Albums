@@ -1,3 +1,4 @@
+import Engine
 import SwiftUI
 
 struct ToastItem: Identifiable {
@@ -48,6 +49,11 @@ final class ToastManager {
             current = item
         }
         scheduleAutoDismiss()
+    }
+
+    func showFailure(_ message: String) {
+        show(ToastItem(message: message, systemImage: "exclamationmark.triangle.fill", tint: .orange))
+        Haptics.notify(.error)
     }
 
     func pauseAutoDismiss() {

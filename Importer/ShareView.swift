@@ -11,6 +11,7 @@ struct ShareView: View {
     @State var isSearching: Bool = false
     @State var libraries: [PicLibrary] = []
     @State var libraryID: String = DataActor.shared.collectionID
+    @State var isDefaultAlbumMissing: Bool = false
 
     @AppStorage(wrappedValue: false, "ShareSheetOpenSearch",
                 store: UserDefaults(suiteName: "group.com.tsubuzaki.IllustMate"))
@@ -23,7 +24,7 @@ struct ShareView: View {
     var defaultAlbumID: String
 
     var hasDefaultAlbum: Bool {
-        quickImport && !defaultAlbumID.isEmpty
+        quickImport && !defaultAlbumID.isEmpty && !isDefaultAlbumMissing
     }
 
     var body: some View {
@@ -68,9 +69,7 @@ struct ShareView: View {
                 }
             }
             if hasDefaultAlbum, !session.items.isEmpty {
-                let albumID = defaultAlbumID == "__collection__" ? nil : defaultAlbumID
-                let album: Album? = if let albumID { await DataActor.shared.album(for: albumID) } else { nil }
-                await save(to: album)
+                await quickSave()
             }
         }
         .onChange(of: viewPath) { _, newPath in
@@ -169,8 +168,22 @@ struct ShareView: View {
         return nil
     }
 
-    func save(to album: Album?) async {
-        let libraryID = DataActor.shared.collectionID
+    private func quickSave() async {
+        guard defaultAlbumID != "__collection__" else {
+            await save(to: nil)
+            return
+        }
+        let currentID = DataActor.shared.collectionID
+        for id in [currentID] + libraries.map(\.id).filter({ $0 != currentID }) {
+            if let album = await DataActor.instance(for: id).album(for: defaultAlbumID) {
+                await save(to: album, inLibraryWithID: id)
+                return
+            }
+        }
+        isDefaultAlbumMissing = true
+    }
+
+    func save(to album: Album?, inLibraryWithID libraryID: String = DataActor.shared.collectionID) async {
         let libraryName = await LibrariesActor.shared.library(for: libraryID)?.name ?? ""
         await session.save(to: .albums(libraryID: libraryID,
                                        libraryName: libraryName,

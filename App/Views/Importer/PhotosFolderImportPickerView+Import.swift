@@ -24,6 +24,7 @@ extension PhotosFolderImportPickerView {
                 return
             }
             importCompletedCount = result.importedCount
+            importFailedCount = result.failedCount
             doWithAnimation {
                 isImportCompleted = true
             }

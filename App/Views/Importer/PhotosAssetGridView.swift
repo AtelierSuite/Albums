@@ -14,11 +14,15 @@ struct PhotosAssetGridView: View {
     @State private var isImporting: Bool = false
     @State private var isImportCompleted: Bool = false
     @State private var importCompletedCount: Int = 0
+    @State private var importFailedCount: Int = 0
 
     var body: some View {
         VStack(spacing: 0) {
             if isImportCompleted {
-                StatusView(type: .success, title: .importCompleted(count: importCompletedCount))
+                StatusView(type: .success, title: .importCompleted(count: importCompletedCount),
+                           message: importFailedCount > 0
+                               ? .custom("Import.Failed.\(importFailedCount)", tableName: "Import")
+                               : nil)
                 Button {
                     onDismiss()
                 } label: {
@@ -113,7 +117,6 @@ struct PhotosAssetGridView: View {
             fetched.append(asset)
         }
         assets = fetched
-        // Select all by default for bulk import convenience
         selectedAssets = Set(fetched.map { $0.localIdentifier })
     }
 
@@ -148,6 +151,7 @@ struct PhotosAssetGridView: View {
                 return
             }
             importCompletedCount = result.importedCount
+            importFailedCount = result.failedCount
             doWithAnimation {
                 isImportCompleted = true
             }

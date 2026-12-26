@@ -25,6 +25,7 @@ final class ImportManager {
 
     @ObservationIgnored private var queue: [ImportJob] = []
     @ObservationIgnored private var pickerItems: [UUID: [String: PhotosPickerItem]] = [:]
+    @ObservationIgnored private var unavailableCounts: [UUID: Int] = [:]
     @ObservationIgnored private var waiters: [UUID: [CheckedContinuation<ImportJobResult, Never>]] = [:]
     @ObservationIgnored private var runner: Task<Void, Never>?
     @ObservationIgnored private var stopRequest: StopRequest?
@@ -37,11 +38,15 @@ final class ImportManager {
 
     private init() { }
 
-    func run(_ job: ImportJob, pickerItems items: [String: PhotosPickerItem] = [:]) async -> ImportJobResult {
+    func run(
+        _ job: ImportJob, pickerItems items: [String: PhotosPickerItem] = [:], unavailableCount: Int = 0
+    ) async -> ImportJobResult {
         guard !job.items.isEmpty else {
             ImportJobStore.remove(job.id)
-            return ImportJobResult(jobID: job.id, importedCount: 0, wasCancelled: false)
+            showFailureIfNeeded(count: unavailableCount)
+            return ImportJobResult(jobID: job.id, importedCount: 0, wasCancelled: false, failedCount: unavailableCount)
         }
+        unavailableCounts[job.id] = unavailableCount
         do {
             try ImportJobStore.save(job)
         } catch {
@@ -206,13 +211,22 @@ final class ImportManager {
         pickerItems[job.id] = nil
         invalidateCovers(for: job)
         lastFinishedJobID = job.id
-        Haptics.notify(.success)
         let importedCount = progress.importedPicIDs.count
+        let failedCount = job.items.count - importedCount + (unavailableCounts.removeValue(forKey: job.id) ?? 0)
+        if failedCount == 0 {
+            Haptics.notify(.success)
+        }
+        showFailureIfNeeded(count: failedCount)
         let albumName = job.destinationAlbumName
         Task {
             await ImportNotifications.sendCompleted(count: importedCount, albumName: albumName)
         }
-        resumeWaiters(for: job.id, importedCount: progress.importedPicIDs.count, wasCancelled: false)
+        resumeWaiters(for: job.id, importedCount: importedCount, wasCancelled: false, failedCount: failedCount)
+    }
+
+    private func showFailureIfNeeded(count: Int) {
+        guard count > 0 else { return }
+        ToastManager.shared.showFailure(String(localized: "Import.Failed.\(count)", table: "Import"))
     }
 
     private func handleStop() async {
@@ -248,6 +262,7 @@ final class ImportManager {
         }
         ImportJobStore.remove(job.id)
         pickerItems[job.id] = nil
+        unavailableCounts[job.id] = nil
         invalidateCovers(for: job)
         resumeWaiters(
             for: job.id,
@@ -256,8 +271,12 @@ final class ImportManager {
         )
     }
 
-    private func resumeWaiters(for jobID: UUID, importedCount: Int, wasCancelled: Bool) {
-        let result = ImportJobResult(jobID: jobID, importedCount: importedCount, wasCancelled: wasCancelled)
+    private func resumeWaiters(
+        for jobID: UUID, importedCount: Int, wasCancelled: Bool, failedCount: Int = 0
+    ) {
+        let result = ImportJobResult(
+            jobID: jobID, importedCount: importedCount, wasCancelled: wasCancelled, failedCount: failedCount
+        )
         for continuation in waiters.removeValue(forKey: jobID) ?? [] {
             continuation.resume(returning: result)
         }
@@ -268,8 +287,11 @@ final class ImportManager {
             AlbumCoverCache.shared.removeImages(forAlbumID: albumID)
         }
     }
+}
 
-    private static func deleteImportedContent(
+private extension ImportManager {
+
+    static func deleteImportedContent(
         picIDs: [String], albumIDs: [String], in libraryID: String
     ) async {
         let dataActor = DataActor.instance(for: libraryID)

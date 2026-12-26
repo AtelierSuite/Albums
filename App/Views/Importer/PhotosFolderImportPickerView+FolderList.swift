@@ -51,15 +51,9 @@ extension PhotosFolderImportPickerView {
 
     @ViewBuilder
     func folderRow(for folder: PHCollectionList) -> some View {
-        NavigationLink(value: PHCollectionListWrapper(collectionList: folder)) {
+        NavigationLink(value: PHObjectWrapper(object: folder)) {
             HStack(spacing: 12.0) {
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(Color(.systemGray5))
-                    .frame(width: 32, height: 32)
-                    .overlay {
-                        Image(systemName: "folder")
-                            .foregroundStyle(.secondary)
-                    }
+                PhotosPickerRowIcon(systemImage: "folder")
                 VStack(alignment: .leading, spacing: 2.0) {
                     Text(folder.localizedTitle ?? String(localized: "Import.Albums.Untitled", table: "Import"))
                     Text("Import.FolderContents.\(albumCount(in: folder)).\(totalImageCount(in: folder))",
@@ -73,36 +67,8 @@ extension PhotosFolderImportPickerView {
         .tint(.primary)
     }
 
-    @ViewBuilder
     func albumRow(for collection: PHAssetCollection) -> some View {
-        HStack(spacing: 12.0) {
-            albumThumbnail(for: collection)
-            VStack(alignment: .leading, spacing: 2.0) {
-                Text(collection.localizedTitle
-                     ?? String(localized: "Import.Albums.Untitled", table: "Import"))
-                Text(mediaCountText(in: collection))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .foregroundStyle(.secondary)
-    }
-
-    @ViewBuilder
-    func albumThumbnail(for collection: PHAssetCollection) -> some View {
-        if let firstAsset = firstAsset(in: collection) {
-            PhotoThumbnailView(asset: firstAsset, size: CGSize(width: 56, height: 56))
-                .frame(width: 32, height: 32)
-                .clipShape(.rect(cornerRadius: 4))
-        } else {
-            RoundedRectangle(cornerRadius: 4)
-                .fill(Color(.systemGray5))
-                .frame(width: 32, height: 32)
-                .overlay {
-                    Image(systemName: "photo.on.rectangle")
-                        .foregroundStyle(.secondary)
-                }
-        }
+        PhotosAlbumPickerRow(collection: collection)
+            .foregroundStyle(.secondary)
     }
 }

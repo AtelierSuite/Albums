@@ -191,7 +191,6 @@ nonisolated struct PickedVideoFile: Transferable {
             let copyURL = FileManager.default.temporaryDirectory
                 .appendingPathComponent(UUID().uuidString)
                 .appendingPathExtension(received.file.pathExtension.isEmpty ? "mov" : received.file.pathExtension)
-            try? FileManager.default.removeItem(at: copyURL)
             try FileManager.default.copyItem(at: received.file, to: copyURL)
             return Self(url: copyURL)
         }
