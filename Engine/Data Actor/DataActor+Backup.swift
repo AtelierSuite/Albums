@@ -283,23 +283,22 @@ extension DataActor {
         for prefs in foreignPreferences(in: foreignDB) {
             insertPreferencesForMigration(prefs)
         }
-        let trashedPicIDs = Set(allRecentlyDeletedPicIDs())
-        var restoredPicIDs: [String] = []
         for foreignPic in try foreignDB.safeRows(picsTable) {
             let id = (try? foreignPic.get(picId)) ?? UUID().uuidString
-            if trashedPicIDs.contains(id) {
-                restoredPicIDs.append(id)
-                continue
-            }
-            if ((try? database.scalar(picsTable.filter(picId == id).count)) ?? 0) > 0 {
-                alreadyPresent += 1
+            if let existing = try database.pluck(picsTable.filter(picId == id)
+                .select(picDateDeleted, picAlbumId, picFilePath, picMediaType)) {
+                if try existing.get(picDateDeleted) != nil {
+                    try restoreTrashedPic(id: id, existing: existing, from: foreignPic)
+                    imported += 1
+                } else {
+                    alreadyPresent += 1
+                }
                 continue
             }
             let albumID = try? foreignPic.get(picAlbumId)
             if importForeignPic(foreignPic, newID: id, albumID: albumID) { imported += 1 }
         }
-        restoreFromRecentlyDeleted(picIDs: restoredPicIDs)
-        return (imported + restoredPicIDs.count, alreadyPresent)
+        return (imported, alreadyPresent)
     }
 
     private func foreignPreferences(in foreignDB: Connection) -> [AlbumPreferences] {
@@ -308,20 +307,37 @@ extension DataActor {
         }
     }
 
+    private func restoreTrashedPic(id: String, existing: Row, from row: Row) throws {
+        let query = picsTable.filter(picId == id && picDateDeleted != nil)
+        var setters: [Setter] = [picDateDeleted <- nil, syncDirty <- true, syncLastModified <- syncTimestamp]
+        if let albumID = try existing.get(picAlbumId), existingAlbumIDs(among: [albumID]).isEmpty {
+            setters.append(picAlbumId <- nil)
+        }
+        let path = try existing.get(picFilePath)
+        let size = path.map { fileSize(at: mediaFileURL(forRelativePath: $0)) } ?? 0
+        if size == 0 {
+            guard try existing.get(picMediaType) == ((try? row.get(picMediaType)) ?? 0) else {
+                throw BackupError.sourceUnreadable
+            }
+            guard let restoredPath = storeBackupOriginal(row, id: id) else { throw BackupError.originalUnavailable }
+            setters += [picFilePath <- restoredPath, syncOriginalSynced <- false]
+        }
+        guard try database.run(query.update(setters)) == 1 else { throw BackupError.nothingRestored }
+    }
+
+    private func storeBackupOriginal(_ row: Row, id: String) -> String? {
+        guard let blob = try? row.get(picData), !blob.isEmpty else { return nil }
+        if (try? row.get(picMediaType)) == MediaType.video.rawValue {
+            let ext = (try? row.get(picFilePath)).map { ($0 as NSString).pathExtension } ?? ""
+            return saveVideoFile(blob, id: id, fileExtension: ext.isEmpty ? "mov" : ext)
+        }
+        return saveImageFile(blob, id: id)
+    }
+
     @discardableResult
     private func importForeignPic(_ row: Row, newID: String, albumID: String?) -> Bool {
         let mediaType = (try? row.get(picMediaType)) ?? 0
-        let foreignFilePath = try? row.get(picFilePath)
-        guard let blob = try? row.get(picData), !blob.isEmpty else { return false }
-        let relativePath: String?
-        if mediaType == MediaType.video.rawValue {
-            let ext = foreignFilePath.flatMap { ($0 as NSString).pathExtension }
-            relativePath = saveVideoFile(blob, id: newID,
-                                         fileExtension: (ext?.isEmpty == false ? ext : nil) ?? "mov")
-        } else {
-            relativePath = saveImageFile(blob, id: newID)
-        }
-        guard let relativePath else { return false }
+        guard let relativePath = storeBackupOriginal(row, id: newID) else { return false }
         let insert = picsTable.insert(or: .ignore,
             picId <- newID,
             picName <- (try? row.get(picName)) ?? Pic.newFilename(),
