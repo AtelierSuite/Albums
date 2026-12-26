@@ -56,4 +56,5 @@ nonisolated struct ImportJobResult: Sendable {
     let jobID: UUID
     let importedCount: Int
     let wasCancelled: Bool
+    var failedCount: Int = 0
 }

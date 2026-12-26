@@ -14,12 +14,6 @@ struct OpenAlbumIntent: AppIntent {
         Summary("Open \(\.$album)", table: "Intents")
     }
 
-    init() {}
-
-    init(album: AlbumEntity) {
-        self.album = album
-    }
-
     @MainActor
     func perform() async throws -> some IntentResult {
         _ = try await album.resolvedAlbum()

@@ -99,10 +99,8 @@ extension IntelligentSortManager {
         committedMoves = moves
     }
 
-    /// Reverses a committed set of moves. Captured into the toast so undo
-    /// outlives the sort sheet and its manager.
-    nonisolated static func revert(_ moves: [CommittedMove], collectionID: String?) async {
-        let dataActor = collectionID.map { DataActor.instance(for: $0) } ?? DataActor.shared
+    nonisolated static func revert(_ moves: [CommittedMove]) async {
+        let dataActor = DataActor.shared
         var picIDsByOrigin: [String?: [String]] = [:]
         for move in moves {
             picIDsByOrigin[move.fromAlbumID, default: []].append(move.picID)
@@ -118,14 +116,11 @@ extension IntelligentSortManager {
         }
     }
 
-    nonisolated static func moveSummaryMessage(
-        for moves: [CommittedMove], collectionID: String?
-    ) async -> String {
+    nonisolated static func moveSummaryMessage(for moves: [CommittedMove]) async -> String {
         let count = moves.count
         let destinations = Set(moves.map { $0.toAlbumID })
         if destinations.count == 1, let albumID = destinations.first {
-            let dataActor = collectionID.map { DataActor.instance(for: $0) } ?? DataActor.shared
-            let name = await dataActor.album(for: albumID)?.name ?? ""
+            let name = await DataActor.shared.album(for: albumID)?.name ?? ""
             return String(localized: "Toast.MovedToAlbum.\(count)-\(name)", table: "Photos")
         }
         return String(localized: "Toast.MovedToAlbums.\(count)-\(destinations.count)", table: "Photos")
@@ -141,7 +136,6 @@ extension IntelligentSortManager {
     ) -> AlbumModel {
         var centroids: [[Float]] = []
         var clusterMembers: [[(String, [Float])]] = []
-        var clusterLabels: [[String: Int]] = []
 
         for member in members {
             let (bestIndex, bestDistance) = nearestCluster(to: member.vector, centroids: centroids)
@@ -149,20 +143,15 @@ extension IntelligentSortManager {
             if bestIndex >= 0, bestDistance < mergeThreshold || !canCreateNew {
                 clusterMembers[bestIndex].append((member.picID, member.vector))
                 centroids[bestIndex] = EntityVision.mean(of: clusterMembers[bestIndex].map { $0.1 })
-                for label in member.labels { clusterLabels[bestIndex][label, default: 0] += 1 }
             } else {
                 centroids.append(member.vector)
                 clusterMembers.append([(member.picID, member.vector)])
-                var labelCounts: [String: Int] = [:]
-                for label in member.labels { labelCounts[label, default: 0] += 1 }
-                clusterLabels.append(labelCounts)
             }
         }
 
         let prototypes = centroids.indices.map { index in
             prototype(centroid: centroids[index],
-                      members: clusterMembers[index],
-                      labelCounts: clusterLabels[index])
+                      members: clusterMembers[index])
         }
         return AlbumModel(prototypes: prototypes,
                           memberCount: totalMemberCount,
@@ -185,7 +174,7 @@ extension IntelligentSortManager {
     }
 
     private nonisolated static func prototype(
-        centroid: [Float], members: [(String, [Float])], labelCounts: [String: Int]
+        centroid: [Float], members: [(String, [Float])]
     ) -> EntityPrototype {
         var medoidID = members.first?.0 ?? ""
         var medoidDistance = Float.greatestFiniteMagnitude
@@ -196,9 +185,8 @@ extension IntelligentSortManager {
                 medoidID = id
             }
         }
-        let labels = labelCounts.sorted { $0.value > $1.value }.prefix(3).map { $0.key }
         return EntityPrototype(centroid: centroid, medoidPicID: medoidID,
-                               memberCount: members.count, labels: labels)
+                               memberCount: members.count, labels: [])
     }
 
     /// Deterministic across launches (FNV-1a), unlike `Hasher`.

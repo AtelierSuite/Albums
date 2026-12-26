@@ -176,7 +176,7 @@ struct PhotosAssetsGridLayout: View {
                 }
             } else {
                 NavigationLink(value: ViewPath.photosAssetViewer(
-                    asset: PHAssetWrapper(asset: asset), namespace: namespace)) {
+                    asset: PHObjectWrapper(object: asset), namespace: namespace)) {
                     PhotosAssetLabel(asset: asset, maintainsAspectRatio: maintainsAspectRatio)
                 }
                 .simultaneousGesture(TapGesture().onEnded {
@@ -244,37 +244,6 @@ struct PhotosAssetContextMenu: View {
             return resource.originalFilename
         }
         return asset.localIdentifier
-    }
-}
-
-// MARK: - Share Support
-
-struct PHAssetShareable: Transferable {
-    let localIdentifier: String
-
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .png) { shareable in
-            await withCheckedContinuation { continuation in
-                let results = PHAsset.fetchAssets(withLocalIdentifiers: [shareable.localIdentifier], options: nil)
-                guard let asset = results.firstObject else {
-                    continuation.resume(returning: Data())
-                    return
-                }
-                let manager = PHCachingImageManager.default()
-                let options = PHImageRequestOptions()
-                options.deliveryMode = .highQualityFormat
-                options.isNetworkAccessAllowed = true
-                options.isSynchronous = false
-                manager.requestImage(for: asset, targetSize: PHImageManagerMaximumSize,
-                                     contentMode: .default, options: options) { result, _ in
-                    if let result, let pngData = result.pngData() {
-                        continuation.resume(returning: pngData)
-                    } else {
-                        continuation.resume(returning: Data())
-                    }
-                }
-            }
-        }
     }
 }
 

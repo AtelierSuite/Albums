@@ -71,6 +71,8 @@ public final class SaveSession {
             fail(String(localized: "Saving.Failed.MissingLibrary", table: "Saving", bundle: .engine))
         } catch is LibrarySaver.MissingAlbum {
             fail(String(localized: "Saving.Failed.MissingAlbum", table: "Saving", bundle: .engine))
+        } catch is LibrarySaver.ItemsNotSaved {
+            fail(String(localized: "Saving.Failed.ItemsNotSaved", table: "Saving", bundle: .engine))
         } catch is PhotosSaver.MissingAlbums {
             fail(String(localized: "Saving.Failed.MissingAlbum", table: "Saving", bundle: .engine))
         } catch is PhotosSaver.NoAccess {

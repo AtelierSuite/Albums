@@ -66,10 +66,8 @@ struct PhotosDuplicateGroupSection: View {
                     for assetID in idsToDelete {
                         await HashActor.shared.deleteHash(forPicWithID: assetID)
                     }
-                    await MainActor.run {
-                        withAnimation(.smooth.speed(2.0)) {
-                            onDelete(idsToDelete)
-                        }
+                    withAnimation(.smooth.speed(2.0)) {
+                        onDelete(idsToDelete)
                     }
                     selectedForDeletion = []
                 }

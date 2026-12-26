@@ -14,24 +14,15 @@ extension ToolbarPlacement {
 }
 
 public enum NavigationBarTitleDisplayMode: Sendable {
-    case automatic
     case inline
-    case large
 }
 
 public enum KeyboardType: Sendable {
-    case `default`
     case numberPad
-    case decimalPad
-    case emailAddress
-    case URL
 }
 
 public struct TextInputAutocapitalization: Sendable {
-    public static let never = TextInputAutocapitalization()
     public static let words = TextInputAutocapitalization()
-    public static let sentences = TextInputAutocapitalization()
-    public static let characters = TextInputAutocapitalization()
 }
 
 extension View {
@@ -53,7 +44,6 @@ extension MenuActionDismissBehavior {
 }
 
 public enum ListSectionSpacing: Sendable {
-    case `default`
     case compact
 }
 
@@ -76,13 +66,7 @@ extension ListStyle where Self == InsetListStyle {
 
 extension NSColor {
     public static var systemBackground: NSColor { .windowBackgroundColor }
-    public static var secondarySystemBackground: NSColor { .controlBackgroundColor }
-    public static var systemGroupedBackground: NSColor { .windowBackgroundColor }
-    public static var secondarySystemGroupedBackground: NSColor { .controlBackgroundColor }
     public static var systemGray5: NSColor { .quaternarySystemFill }
-    public static var systemGray6: NSColor { .quinarySystemFill }
-    public static var label: NSColor { .labelColor }
-    public static var secondaryLabel: NSColor { .secondaryLabelColor }
 }
 
 extension Color {

@@ -5,6 +5,7 @@ extension View {
     func macSheetSizing() -> some View {
         #if os(macOS)
         modifier(ResizableSheetSizing())
+            .appLockCover()
         #else
         self
         #endif

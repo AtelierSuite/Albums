@@ -26,11 +26,14 @@ struct DuplicateScanView: View {
         NavigationStack {
             Group {
                 if scanManager.isScanning {
-                    scanProgressContent
+                    DuplicateScanProgressView(isComputingHashes: scanManager.scanPhase == .computingHashes,
+                                              progress: scanManager.scanProgress,
+                                              total: scanManager.scanTotal)
                 } else if scanManager.scanPhase == .done {
                     DuplicateResultsView(scanManager: scanManager)
                 } else {
-                    scanConfigContent
+                    DuplicateScanConfigForm(threshold: $scanManager.hammingThreshold,
+                                            preferProtectedTitle: "Duplicates.AutoSelect.PreferPinned")
                 }
             }
             .navigationTitle("ViewTitle.DuplicateChecker")
@@ -77,70 +80,7 @@ struct DuplicateScanView: View {
 #endif
     }
 
-    private var scanConfigContent: some View {
-        Form {
-            Section {
-                VStack(alignment: .leading, spacing: 8.0) {
-                    Text("Duplicates.Sensitivity", tableName: "Photos")
-                    Slider(value: $scanManager.hammingThreshold, in: 1...15) {
-                        Text("Duplicates.Sensitivity", tableName: "Photos")
-                    }
-                    .labelsHidden()
-                    .tint(.accent)
-                    HStack {
-                        Text("Duplicates.Sensitivity.Strict", tableName: "Photos")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text("Duplicates.Sensitivity.Loose", tableName: "Photos")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            } header: {
-                Text("Duplicates.Settings", tableName: "Photos")
-            }
-            Section {
-                Picker(selection: $autoSelectCriterion) {
-                    ForEach(DuplicateAutoSelectCriterion.allCases) { criterion in
-                        Text(criterion.titleKey)
-                            .tag(criterion)
-                    }
-                } label: {
-                    Text("Duplicates.AutoSelect.Rule", tableName: "Photos")
-                }
-                .accessibilityIdentifier("duplicateAutoSelectRule")
-                if autoSelectCriterion != .none {
-                    Toggle(isOn: $autoSelectPrefersProtected) {
-                        Text("Duplicates.AutoSelect.PreferPinned", tableName: "Photos")
-                    }
-                }
-            } header: {
-                Text("Duplicates.AutoSelect", tableName: "Photos")
-            } footer: {
-                if autoSelectCriterion != .none {
-                    Text("Duplicates.AutoSelect.Footer", tableName: "Photos")
-                }
-            }
-        }
-        .formStyle(.grouped)
-    }
-
     private var autoSelectOptions: DuplicateAutoSelectOptions {
         DuplicateAutoSelectOptions(criterion: autoSelectCriterion, prefersProtected: autoSelectPrefersProtected)
-    }
-
-    private var scanProgressContent: some View {
-        VStack {
-            if scanManager.scanPhase == .computingHashes {
-                StatusView(type: .inProgress,
-                           title: .duplicatesScanningComputingHashes,
-                           currentCount: scanManager.scanProgress,
-                           totalCount: scanManager.scanTotal)
-            } else {
-                StatusView(type: .inProgress,
-                           title: .duplicatesScanningComparing)
-            }
-        }
     }
 }

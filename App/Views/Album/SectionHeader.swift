@@ -1,39 +1,25 @@
 import SwiftUI
 
-struct SectionHeader<Buttons: View, Content: View>: View {
+struct SectionHeader<Content: View>: View {
 
     var title: String
     var count: Int
-    @ViewBuilder var buttons: () -> Buttons
     @ViewBuilder var trailingViews: () -> Content
 
     init(
         title: String, count: Int
-    ) where Buttons == EmptyView, Content == EmptyView {
+    ) where Content == EmptyView {
         self.title = title
         self.count = count
-        self.buttons = { EmptyView() }
         self.trailingViews = { EmptyView() }
     }
 
     init(
         title: String, count: Int,
         @ViewBuilder trailingViews: @escaping () -> Content
-    ) where Buttons == EmptyView {
-        self.title = title
-        self.count = count
-        self.buttons = { EmptyView() }
-        self.trailingViews = trailingViews
-    }
-
-    init(
-        title: String, count: Int,
-        @ViewBuilder buttons: @escaping () -> Buttons,
-        @ViewBuilder trailingViews: @escaping () -> Content
     ) {
         self.title = title
         self.count = count
-        self.buttons = buttons
         self.trailingViews = trailingViews
     }
 
@@ -54,7 +40,6 @@ struct SectionHeader<Buttons: View, Content: View>: View {
                 }
             }
             Spacer(minLength: 0)
-            buttons()
             if Content.self != EmptyView.self {
 #if os(macOS)
                 Menu {

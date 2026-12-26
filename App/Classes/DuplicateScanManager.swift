@@ -1,6 +1,5 @@
 import Engine
 import Foundation
-import ImageIO
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -91,7 +90,7 @@ class DuplicateScanManager {
         let scopedIDSet = Set(allScopedIDs)
         let scopedHashes = allHashes.filter { scopedIDSet.contains($0.0) }
 
-        let groups = findDuplicateGroups(hashes: scopedHashes, threshold: Int(hammingThreshold.rounded()))
+        let groups = Self.findDuplicateGroups(hashes: scopedHashes, threshold: Int(hammingThreshold.rounded()))
 
         var resultGroups: [DuplicateGroup] = []
         for group in groups where group.count >= 2 {
@@ -138,21 +137,26 @@ class DuplicateScanManager {
         guard options.criterion != .none else { return [:] }
         let dataActor = self.dataActor
         var selection: [UUID: Set<String>] = [:]
+        var failedCount = 0
         for group in groups {
             var candidates: [DuplicateCandidate] = []
             for pic in group.pics {
-                var pixelCount = 0
-                var fileSize: Int64 = 0
-                if options.criterion.needsImageMetadata,
-                   let data = await dataActor.imageData(forPicWithID: pic.id) {
-                    fileSize = Int64(data.count)
-                    pixelCount = Self.pixelCount(of: data)
+                var metadata = (pixelCount: 0, fileSize: Int64(0))
+                if options.criterion.needsImageMetadata {
+                    guard let loaded = await Self.metadata(
+                        for: pic, using: dataActor, allowsDownload: failedCount < 5
+                    ) else {
+                        failedCount += 1
+                        break
+                    }
+                    metadata = loaded
                 }
                 candidates.append(DuplicateCandidate(
-                    id: pic.id, date: pic.dateAdded, pixelCount: pixelCount,
-                    fileSize: fileSize, isProtected: pic.isPinned
+                    id: pic.id, date: pic.dateAdded, pixelCount: metadata.pixelCount,
+                    fileSize: metadata.fileSize, isProtected: pic.isPinned
                 ))
             }
+            guard candidates.count == group.pics.count else { continue }
             let ids = DuplicateAutoSelector.idsToSelect(from: candidates, options: options)
             if !ids.isEmpty {
                 selection[group.id] = ids
@@ -161,19 +165,29 @@ class DuplicateScanManager {
         return selection
     }
 
-    private static func pixelCount(of data: Data) -> Int {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? Int,
-              let height = properties[kCGImagePropertyPixelHeight] as? Int else {
-            return 0
+    private static func metadata(
+        for pic: Pic, using dataActor: DataActor, allowsDownload: Bool
+    ) async -> (pixelCount: Int, fileSize: Int64)? {
+        let collectionID = dataActor.collectionID
+        if pic.isVideo {
+            var url = await dataActor.videoURL(forPicWithID: pic.id)
+            if url == nil, allowsDownload {
+                url = await OriginalsManager.shared.materializedVideoURL(picID: pic.id, in: collectionID)
+            }
+            guard let url, let pixelCount = await PicPixelCountCache.pixelCount(ofVideoAt: url) else { return nil }
+            return (pixelCount, await dataActor.fileSize(at: url))
         }
-        return width * height
+        var data = await dataActor.imageData(forPicWithID: pic.id)
+        if data == nil, allowsDownload {
+            data = await OriginalsManager.shared.fetchOriginal(picID: pic.id, in: collectionID)
+        }
+        guard let data, let pixelCount = PicPixelCountCache.pixelCount(of: data) else { return nil }
+        return (pixelCount, Int64(data.count))
     }
 
     // MARK: - Union-Find Grouping
 
-    private func findDuplicateGroups(
+    static func findDuplicateGroups(
         hashes: [(String, UInt64)],
         threshold: Int
     ) -> [[(String, UInt64)]] {

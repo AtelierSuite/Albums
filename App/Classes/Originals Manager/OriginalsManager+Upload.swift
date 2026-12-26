@@ -69,15 +69,12 @@ extension OriginalsManager {
                   let cloudURL = cloudURL(forPicID: id, in: collectionID),
                   downloadingStatus(cloudURL) != nil else { continue }
             var uploaded = isUploaded(cloudURL)
-            // Foreground only: wait for the just-mirrored original to finish uploading
-            // before deleting the device-local copy, but stop once uploads clearly
-            // aren't progressing (offline / paused) so this can't hang a large library.
-            // Background sync never waits — it only reclaims already-uploaded copies.
+            // Stops waiting after repeated timeouts so an offline device cannot hang on a large library.
             if !uploaded, waitForUploads, consecutiveTimeouts < 3 {
                 uploaded = await waitForUpload(cloudURL)
                 consecutiveTimeouts = uploaded ? 0 : consecutiveTimeouts + 1
             }
-            guard uploaded else { continue }
+            guard uploaded, hasVerifiedIdentity else { continue }
             await dataActor.evictLocalOriginal(picID: id)
             reclaimed += 1
         }

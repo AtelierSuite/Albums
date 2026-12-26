@@ -1,3 +1,4 @@
+import Engine
 import SwiftUI
 
 struct ToastItem: Identifiable {
@@ -19,19 +20,25 @@ struct ToastItem: Identifiable {
 @MainActor @Observable
 final class ToastManager {
 
+    private struct Presenter {
+        let id: UUID
+        let priority: Int
+        let depth: Int
+    }
+
     static let shared = ToastManager()
 
     private(set) var current: ToastItem?
     var autoDismissInterval: Duration = .seconds(3)
 
     private var dismissTask: Task<Void, Never>?
-    private var presenters: [(id: UUID, priority: Int)] = []
+    private var presenters: [Presenter] = []
 
     private init() {}
 
-    func registerPresenter(id: UUID, priority: Int) {
+    func registerPresenter(id: UUID, priority: Int, depth: Int) {
         presenters.removeAll { $0.id == id }
-        presenters.append((id: id, priority: priority))
+        presenters.append(Presenter(id: id, priority: priority, depth: depth))
     }
 
     func unregisterPresenter(id: UUID) {
@@ -39,8 +46,8 @@ final class ToastManager {
     }
 
     func isActivePresenter(_ id: UUID) -> Bool {
-        guard let topPriority = presenters.map(\.priority).max() else { return false }
-        return presenters.last { $0.priority == topPriority }?.id == id
+        // Pushing several albums at once can make a covered album appear after the one on top.
+        presenters.reversed().max { ($0.priority, $0.depth) < ($1.priority, $1.depth) }?.id == id
     }
 
     func show(_ item: ToastItem) {
@@ -48,6 +55,11 @@ final class ToastManager {
             current = item
         }
         scheduleAutoDismiss()
+    }
+
+    func showFailure(_ message: String) {
+        show(ToastItem(message: message, systemImage: "exclamationmark.triangle.fill", tint: .orange))
+        Haptics.notify(.error)
     }
 
     func pauseAutoDismiss() {

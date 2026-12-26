@@ -42,21 +42,26 @@ actor PicPixelCountCache {
         let dataActor = DataActor.shared
         if pic.isVideo {
             guard let path = pic.filePath else { return nil }
-            let asset = AVURLAsset(url: dataActor.videoFileURL(forRelativePath: path))
-            guard let track = try? await asset.loadTracks(withMediaType: .video).first,
-                  let size = try? await track.load(.naturalSize) else { return nil }
-            return Int(abs(size.width) * abs(size.height))
+            return await pixelCount(ofVideoAt: dataActor.mediaFileURL(forRelativePath: path))
         }
         if let path = pic.filePath, dataActor.isImagePath(path),
            let source = CGImageSourceCreateWithURL(
-               dataActor.imageFileURL(forRelativePath: path) as CFURL, nil
+               dataActor.mediaFileURL(forRelativePath: path) as CFURL, nil
            ),
            let count = pixelCount(of: source) {
             return count
         }
-        guard let data = await dataActor.imageData(forPicWithID: pic.id),
-              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        return pixelCount(of: source)
+        return await dataActor.imageData(forPicWithID: pic.id).flatMap { pixelCount(of: $0) }
+    }
+
+    static func pixelCount(ofVideoAt url: URL) async -> Int? {
+        guard let track = try? await AVURLAsset(url: url).loadTracks(withMediaType: .video).first,
+              let size = try? await track.load(.naturalSize) else { return nil }
+        return Int(abs(size.width) * abs(size.height))
+    }
+
+    static func pixelCount(of data: Data) -> Int? {
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap { pixelCount(of: $0) }
     }
 
     private static func pixelCount(of source: CGImageSource) -> Int? {

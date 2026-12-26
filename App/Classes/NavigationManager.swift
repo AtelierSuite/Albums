@@ -19,6 +19,7 @@ class NavigationManager: ObservableObject {
     @Published var picsTabPath: [ViewPath] = []
     @Published var settingsTabPath: [ViewPath] = []
     @Published var dataVersion: Int = 0
+    @Published var contentVersion: Int = 0
     @Published var picRevealRequest: PicRevealRequest?
 
     private let defaults = UserDefaults(suiteName: "group.com.tsubuzaki.IllustMate")
@@ -39,6 +40,10 @@ class NavigationManager: ObservableObject {
 
     func signalDataChanged() {
         dataVersion += 1
+    }
+
+    func signalContentChanged() {
+        contentVersion += 1
     }
 
     func push(_ viewPath: ViewPath, for tab: TabType) {
@@ -66,6 +71,12 @@ class NavigationManager: ObservableObject {
             collectionTabPath = albumPath
         }
         picRevealRequest = PicRevealRequest(picID: picID, albumID: albumID, opensViewer: opensViewer)
+    }
+
+    func depth(ofAlbumWithID albumID: String?) -> Int {
+        collectionTabPath.lastIndex {
+            if case .album(let album) = $0 { album.id == albumID } else { false }
+        } ?? -1
     }
 
     func saveLibraryLocation() {

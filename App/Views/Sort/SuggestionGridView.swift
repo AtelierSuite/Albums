@@ -31,16 +31,6 @@ struct SuggestionGridView: View {
                     .disabled(group.items.selectedCount >= group.items.selectableCount)
                 }
             }
-            #if os(macOS)
-            ToolbarItem(placement: .destructiveAction) {
-                Button(String(localized: "Sort.DeselectAllInGroup", table: "Photos"), role: .destructive) {
-                    withAnimation(.smooth.speed(2.0)) {
-                        group.items.setAllSelected(false)
-                    }
-                }
-                .disabled(group.items.selectedCount == 0)
-            }
-            #else
             if group.albumName != nil {
                 ToolbarSpacer(.fixed, placement: .sheetBottom)
             }
@@ -52,7 +42,6 @@ struct SuggestionGridView: View {
                 }
                 .disabled(group.items.selectedCount == 0)
             }
-            #endif
         }
     }
 }

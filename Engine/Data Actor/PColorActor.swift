@@ -36,23 +36,7 @@ public actor PColorActor {
 
     public init(collectionID: String) {
         self.collectionID = collectionID
-        let databaseFileName = "PColors.db"
-        let fileManager = FileManager.default
-
-        let databaseURL: URL
-        if let appGroupURL = fileManager.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.tsubuzaki.IllustMate"
-        ) {
-            if collectionID == PicLibrary.defaultID {
-                databaseURL = appGroupURL.appendingPathComponent(databaseFileName)
-            } else {
-                let folderURL = appGroupURL.appendingPathComponent(collectionID)
-                try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
-                databaseURL = folderURL.appendingPathComponent(databaseFileName)
-            }
-        } else {
-            fatalError()
-        }
+        let databaseURL = PicLibrary.databaseURL(fileName: "PColors.db", collectionID: collectionID)
 
         let database: Connection
         do {
@@ -84,45 +68,6 @@ public actor PColorActor {
 
     // MARK: - Read
 
-    public func cachedColor(forPicWithID picID: String) -> PicColors? {
-        let query = picColorsTable.filter(colorPicId == picID)
-        guard let row = try? database.pluck(query),
-              let primary = try? RGBColor(red: row.get(colorRed),
-                                          green: row.get(colorGreen),
-                                          blue: row.get(colorBlue)),
-              let accent = try? RGBColor(red: row.get(colorAccentRed),
-                                         green: row.get(colorAccentGreen),
-                                         blue: row.get(colorAccentBlue)),
-              let contrasting = try? RGBColor(red: row.get(colorContrastingRed),
-                                              green: row.get(colorContrastingGreen),
-                                              blue: row.get(colorContrastingBlue)) else { return nil }
-        return PicColors(primary: primary, accent: accent, contrasting: contrasting)
-    }
-
-    public func allCachedColors() -> [String: PicColors] {
-        let query = picColorsTable.select(
-            colorPicId, colorRed, colorGreen, colorBlue,
-            colorAccentRed, colorAccentGreen, colorAccentBlue,
-            colorContrastingRed, colorContrastingGreen, colorContrastingBlue
-        )
-        guard let rows = try? database.safeRows(query) else { return [:] }
-        var result: [String: PicColors] = [:]
-        for row in rows {
-            guard let picID = try? row.get(colorPicId),
-                  let primary = try? RGBColor(red: row.get(colorRed),
-                                              green: row.get(colorGreen),
-                                              blue: row.get(colorBlue)),
-                  let accent = try? RGBColor(red: row.get(colorAccentRed),
-                                             green: row.get(colorAccentGreen),
-                                             blue: row.get(colorAccentBlue)),
-                  let contrasting = try? RGBColor(red: row.get(colorContrastingRed),
-                                                  green: row.get(colorContrastingGreen),
-                                                  blue: row.get(colorContrastingBlue)) else { continue }
-            result[picID] = PicColors(primary: primary, accent: accent, contrasting: contrasting)
-        }
-        return result
-    }
-
     public func cachedColors(forPicIDs picIDs: [String]) -> [String: PicColors] {
         guard !picIDs.isEmpty else { return [:] }
         let placeholders = picIDs.map { _ in "?" }.joined(separator: ", ")
@@ -146,23 +91,7 @@ public actor PColorActor {
         return result
     }
 
-    public func picIDsWithCachedColor() -> Set<String> {
-        let query = picColorsTable.select(colorPicId)
-        guard let rows = try? database.safeRows(query) else { return [] }
-        var ids = Set<String>()
-        for row in rows {
-            if let picID = try? row.get(colorPicId) {
-                ids.insert(picID)
-            }
-        }
-        return ids
-    }
-
     // MARK: - Write
-
-    public func storeColor(_ colors: PicColors, forPicWithID picID: String) {
-        _ = try? database.run(picColorsTable.insert(or: .replace, setters(for: picID, colors: colors)))
-    }
 
     public func storeColors(_ colors: [(picID: String, colors: PicColors)]) {
         guard !colors.isEmpty else { return }
@@ -191,11 +120,6 @@ public actor PColorActor {
     }
 
     // MARK: - Delete
-
-    public func deleteColor(forPicWithID picID: String) {
-        let query = picColorsTable.filter(colorPicId == picID)
-        _ = try? database.run(query.delete())
-    }
 
     public func deleteColors(forPicIDs picIDs: [String]) {
         guard !picIDs.isEmpty else { return }

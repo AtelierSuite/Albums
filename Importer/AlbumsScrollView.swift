@@ -88,9 +88,7 @@ struct AlbumsScrollView<Header: View>: View {
                         let results = try await DataActor.shared.searchAlbums(
                             matching: newValue, in: parentAlbum, sortedBy: albumSort
                         )
-                        await MainActor.run {
-                            searchResults = results
-                        }
+                        searchResults = results
                     } catch {
                         debugPrint(error.localizedDescription)
                     }

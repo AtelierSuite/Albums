@@ -46,23 +46,7 @@ public actor FeaturePrintActor {
 
     public init(collectionID: String) {
         self.collectionID = collectionID
-        let databaseFileName = "FeaturePrints.db"
-        let fileManager = FileManager.default
-
-        let databaseURL: URL
-        if let appGroupURL = fileManager.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.tsubuzaki.IllustMate"
-        ) {
-            if collectionID == PicLibrary.defaultID {
-                databaseURL = appGroupURL.appendingPathComponent(databaseFileName)
-            } else {
-                let folderURL = appGroupURL.appendingPathComponent(collectionID)
-                try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
-                databaseURL = folderURL.appendingPathComponent(databaseFileName)
-            }
-        } else {
-            fatalError()
-        }
+        let databaseURL = PicLibrary.databaseURL(fileName: "FeaturePrints.db", collectionID: collectionID)
 
         let database: Connection
         do {
@@ -86,13 +70,6 @@ public actor FeaturePrintActor {
     }
 
     // MARK: - Read
-
-    public func cachedPrint(forPicWithID picID: String) -> StoredFeaturePrint? {
-        let query = printsTable
-            .filter(printPicId == picID && printVersion == Self.currentPrintVersion)
-        guard let row = try? database.pluck(query) else { return nil }
-        return stored(from: row)
-    }
 
     public func cachedPrints(forPicIDs picIDs: [String]) -> [String: StoredFeaturePrint] {
         guard !picIDs.isEmpty else { return [:] }
@@ -139,20 +116,6 @@ public actor FeaturePrintActor {
         ))
     }
 
-    public func storePrints(_ prints: [(picID: String, print: StoredFeaturePrint)]) {
-        guard !prints.isEmpty else { return }
-        _ = try? database.transaction {
-            for entry in prints {
-                _ = try? database.run(printsTable.insert(or: .replace,
-                    setters(for: entry.picID,
-                            vector: entry.print.vector,
-                            labels: entry.print.labels,
-                            visionRevision: entry.print.visionRevision)
-                ))
-            }
-        }
-    }
-
     private func setters(
         for picID: String, vector: [Float], labels: [String], visionRevision: Int
     ) -> [Setter] {
@@ -171,16 +134,6 @@ public actor FeaturePrintActor {
     public func deletePrint(forPicWithID picID: String) {
         let query = printsTable.filter(printPicId == picID)
         _ = try? database.run(query.delete())
-    }
-
-    public func deletePrints(forPicIDs picIDs: [String]) {
-        guard !picIDs.isEmpty else { return }
-        let query = printsTable.filter(picIDs.contains(printPicId))
-        _ = try? database.run(query.delete())
-    }
-
-    public func deleteAllPrints() {
-        _ = try? database.run(printsTable.delete())
     }
 
     // MARK: - Vector serialization

@@ -4,7 +4,6 @@ import SwiftUI
 
 extension AlbumCover {
 
-    /// Album cover (Photos library folder)
     struct AsyncPhotosFolderCover: View {
 
         var folder: PHCollectionList

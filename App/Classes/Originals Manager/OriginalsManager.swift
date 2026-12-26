@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 enum OriginalUploadOutcome: Sendable {
     case uploaded
@@ -19,8 +20,18 @@ actor OriginalsManager {
     let defaults = UserDefaults(suiteName: "group.com.tsubuzaki.IllustMate")
     let containerMarkerKey = "OriginalsContainerID"
 
+    private(set) var verifiedIdentity: CloudIdentity?
+
+    func setVerifiedIdentity(_ identity: CloudIdentity?) {
+        verifiedIdentity = identity
+    }
+
+    var hasVerifiedIdentity: Bool {
+        verifiedIdentity?.isCurrent == true
+    }
+
     func isUbiquityAvailable() -> Bool {
-        FileManager.default.url(forUbiquityContainerIdentifier: Self.containerID) != nil
+        hasVerifiedIdentity && FileManager.default.url(forUbiquityContainerIdentifier: Self.containerID) != nil
     }
 
     // An evicted ubiquitous item exists on disk only as a ".<name>.icloud" placeholder;
@@ -57,5 +68,18 @@ actor OriginalsManager {
     func downloadingStatus(_ url: URL) -> URLUbiquitousItemDownloadingStatus? {
         cloudResourceValues(at: url, keys: [.ubiquitousItemDownloadingStatusKey])?
             .ubiquitousItemDownloadingStatus
+    }
+}
+
+final class CloudIdentity: Sendable {
+    private let token = Mutex<(any NSCoding & NSCopying & NSObjectProtocol)?>(
+        FileManager.default.ubiquityIdentityToken
+    )
+
+    var isCurrent: Bool {
+        token.withLock { identity in
+            guard let identity, let current = FileManager.default.ubiquityIdentityToken else { return false }
+            return identity.isEqual(current)
+        }
     }
 }

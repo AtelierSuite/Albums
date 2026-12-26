@@ -54,10 +54,14 @@ struct PhotoGridEntryView: SwiftUI.View {
 
     var gridPlaceholder: some SwiftUI.View {
         VStack(spacing: 4) {
-            Image(systemName: "square.grid.2x2")
+            Image(systemName: entry.isLocked ? "lock.fill" : "square.grid.2x2")
                 .font(.largeTitle)
                 .foregroundStyle(.secondary)
-            if entry.albumID == nil {
+            if entry.isLocked {
+                Text("Widget.Placeholder.Locked", tableName: "Widgets")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if entry.albumID == nil {
                 Text("PhotoGrid.Placeholder.SelectAlbum", tableName: "Widgets")
                     .font(.caption)
                     .foregroundStyle(.secondary)

@@ -75,11 +75,9 @@ struct PhotosDuplicateResultsView: View {
                         for assetID in idsToDelete {
                             await HashActor.shared.deleteHash(forPicWithID: assetID)
                         }
-                        await MainActor.run {
-                            withAnimation(.smooth.speed(2.0)) {
-                                scanManager.removeAssets(withIDs: idsToDelete)
-                                selectedForDeletion = [:]
-                            }
+                        withAnimation(.smooth.speed(2.0)) {
+                            scanManager.removeAssets(withIDs: idsToDelete)
+                            selectedForDeletion = [:]
                         }
                     }
                 }

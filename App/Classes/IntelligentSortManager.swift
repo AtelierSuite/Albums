@@ -40,7 +40,6 @@ struct SuggestionGroup: Identifiable {
 struct PrintMember: Sendable {
     let picID: String
     let vector: [Float]
-    let labels: [String]
 }
 
 @MainActor
@@ -81,23 +80,11 @@ class IntelligentSortManager {
     var needsReview: SuggestionGroup?
     var targetAlbumCount: Int = 0
 
-    /// 0.0 = strict (fewer, closer matches), 1.0 = loose (more matches).
     var looseness: Double = 0.5
 
     var committedMoves: [CommittedMove] = []
 
-    let collectionID: String?
-
-    var dataActor: DataActor {
-        if let collectionID {
-            return DataActor(collectionID: collectionID)
-        }
-        return DataActor.shared
-    }
-
-    init(collectionID: String? = nil) {
-        self.collectionID = collectionID
-    }
+    var dataActor: DataActor { DataActor.shared }
 
     @ObservationIgnored private var sortTask: Task<Void, Never>?
 
@@ -244,7 +231,7 @@ class IntelligentSortManager {
             let stored = await featureActor.cachedPrints(forPicIDs: album.memberIDs)
             let members = album.memberIDs.compactMap { id -> PrintMember? in
                 guard let print = stored[id] else { return nil }
-                return PrintMember(picID: id, vector: print.vector, labels: print.labels)
+                return PrintMember(picID: id, vector: print.vector)
             }
             if !members.isEmpty {
                 let model = Self.buildAlbumModel(members: members, totalMemberCount: album.memberIDs.count)
@@ -264,11 +251,7 @@ class IntelligentSortManager {
 
     // MARK: - Print computation (bounded parallelism, off-main Vision)
 
-    /// `missing` is the already-filtered set of pics without a cached print, and
-    /// `total` is set by the caller so the progress bar shows the right
-    /// denominator from the first frame. Concurrency is capped one below the
-    /// core count so the synchronous Vision work can't starve the executor
-    /// servicing actor hops and progress updates.
+    // One core stays free so synchronous Vision work cannot starve the executor.
     private func analyzePrints(
         _ missing: [String], using dataActor: DataActor, featureActor: FeaturePrintActor
     ) async {
@@ -288,14 +271,14 @@ class IntelligentSortManager {
                     }
                     guard let result else { return (picID, nil) }
                     return (picID, StoredFeaturePrint(vector: result.vector,
-                                                      labels: result.labels,
+                                                      labels: [],
                                                       visionRevision: result.visionRevision))
                 }
             }
             for _ in 0..<min(limit, missing.count) { addNext() }
             while let (picID, print) = await group.next() {
                 if let print {
-                    await featureActor.storePrint(print.vector, labels: print.labels,
+                    await featureActor.storePrint(print.vector, labels: [],
                                                   visionRevision: print.visionRevision,
                                                   forPicWithID: picID)
                 }

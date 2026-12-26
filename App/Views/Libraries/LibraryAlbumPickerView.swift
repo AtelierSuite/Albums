@@ -70,10 +70,8 @@ struct LibraryAlbumPickerView: View {
     func load() async {
         let loaded = (try? await DataActor.instance(for: libraryID)
             .albumsWithCounts(in: parentAlbum, sortedBy: .nameAscending)) ?? []
-        await MainActor.run {
-            albums = loaded
-            isLoaded = true
-        }
+        albums = loaded
+        isLoaded = true
         await AlbumCoverCache.shared.loadCovers(for: loaded, inLibrary: libraryID)
     }
 }

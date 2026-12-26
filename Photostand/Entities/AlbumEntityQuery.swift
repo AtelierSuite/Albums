@@ -1,5 +1,4 @@
 import AppIntents
-import WidgetKit
 
 extension AlbumEntity {
     static let defaultQuery = AlbumEntityQuery()
@@ -26,13 +25,17 @@ enum AlbumEntityResolver {
     }
 
     static func suggested(forLibraryID libraryID: String) -> [(id: String, name: String)] {
-        [(id: PhotostandDatabase.rootAlbumID, name: rootAlbumName)] +
+        guard !PhotostandDatabase.isAppLocked else { return [] }
+        return [(id: PhotostandDatabase.rootAlbumID, name: rootAlbumName)] +
             PhotostandDatabase.fetchAllAlbums(inLibraryWithID: libraryID)
                 .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
                 .map { (id: $0.id, name: $0.name) }
     }
 
     static func find(id: String, preferringLibraryID libraryID: String) -> (id: String, libraryID: String, name: String)? {
+        guard !PhotostandDatabase.isAppLocked else {
+            return (id, libraryID, String(localized: "Widget.Placeholder.Locked", table: "Widgets"))
+        }
         if id == PhotostandDatabase.rootAlbumID {
             return (id, libraryID, rootAlbumName)
         }

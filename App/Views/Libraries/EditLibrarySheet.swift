@@ -4,7 +4,6 @@ import SwiftUI
 struct EditLibrarySheet: View {
 
     @Environment(\.dismiss) var dismiss
-    @Environment(ConcurrencyManager.self) var concurrency
     @Environment(ImageMigrationManager.self) var imageMigration
     @EnvironmentObject var libraryManager: LibraryManager
     @EnvironmentObject var navigation: NavigationManager
@@ -223,10 +222,8 @@ struct EditLibrarySheet: View {
                 UIApplication.shared.isIdleTimerDisabled = true
                 Task {
                     await SyncManager.shared.forcePush(forLibrary: library.id)
-                    await MainActor.run {
-                        isForceSyncing = false
-                        UIApplication.shared.isIdleTimerDisabled = false
-                    }
+                    isForceSyncing = false
+                    UIApplication.shared.isIdleTimerDisabled = false
                 }
             }
             Button("Shared.No", role: .cancel) { }
@@ -308,9 +305,7 @@ struct EditLibrarySheet: View {
         let dataActor = DataActor(collectionID: library.id)
         let albums = await dataActor.albumCount()
         let pics = await dataActor.picCount()
-        await MainActor.run {
-            albumCount = albums
-            picCount = pics
-        }
+        albumCount = albums
+        picCount = pics
     }
 }

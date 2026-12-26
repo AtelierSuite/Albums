@@ -30,7 +30,6 @@ public struct AlbumModel: Codable, Sendable {
 public actor AlbumModelActor {
 
     nonisolated(unsafe) private static var _shared = AlbumModelActor(collectionID: PicLibrary.persistedCurrentID)
-    public static var shared: AlbumModelActor { _shared }
 
     public static let currentPrintVersion = FeaturePrintActor.currentPrintVersion
 
@@ -58,23 +57,7 @@ public actor AlbumModelActor {
 
     public init(collectionID: String) {
         self.collectionID = collectionID
-        let databaseFileName = "AlbumModels.db"
-        let fileManager = FileManager.default
-
-        let databaseURL: URL
-        if let appGroupURL = fileManager.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.tsubuzaki.IllustMate"
-        ) {
-            if collectionID == PicLibrary.defaultID {
-                databaseURL = appGroupURL.appendingPathComponent(databaseFileName)
-            } else {
-                let folderURL = appGroupURL.appendingPathComponent(collectionID)
-                try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
-                databaseURL = folderURL.appendingPathComponent(databaseFileName)
-            }
-        } else {
-            fatalError()
-        }
+        let databaseURL = PicLibrary.databaseURL(fileName: "AlbumModels.db", collectionID: collectionID)
 
         let database: Connection
         do {
@@ -117,22 +100,5 @@ public actor AlbumModelActor {
             modelMemberSignature <- signature,
             modelPrintVersion <- Self.currentPrintVersion
         ))
-    }
-
-    // MARK: - Delete
-
-    public func deleteModel(forAlbumWithID albumID: String) {
-        let query = modelsTable.filter(modelAlbumId == albumID)
-        _ = try? database.run(query.delete())
-    }
-
-    public func deleteModels(forAlbumIDs albumIDs: [String]) {
-        guard !albumIDs.isEmpty else { return }
-        let query = modelsTable.filter(albumIDs.contains(modelAlbumId))
-        _ = try? database.run(query.delete())
-    }
-
-    public func deleteAllModels() {
-        _ = try? database.run(modelsTable.delete())
     }
 }

@@ -7,7 +7,6 @@ struct PicMoveMenu: View {
     var systemImage: String
     var pics: [Pic]
     var containingAlbum: Album?
-    var totalAlbumCount: Int
     var onMoved: () -> Void
     var onOtherLibraries: () -> Void
 

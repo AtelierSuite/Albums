@@ -9,7 +9,6 @@ struct MainSplitView: View {
     @Environment(ViewerManager.self) var viewer
     @Environment(PhotosManager.self) var photosManager
     @Environment(PhotosViewerManager.self) var photosViewer
-    @Environment(ConcurrencyManager.self) var concurrency
     @Environment(ImageMigrationManager.self) var imageMigration
     @Namespace var namespace
 
@@ -28,35 +27,18 @@ struct MainSplitView: View {
     @State var isLibraryManagerPresented: Bool = false
 #endif
 
-
     var body: some View {
         splitView
         .task {
-            if isPhotosModeEnabled {
-                photosItems = photosManager.fetchTopLevelCollections()
-            } else {
-                do {
-                    albums = try await DataActor.shared.albumsWithCounts(in: nil, sortedBy: .nameAscending)
-                    await AlbumCoverCache.shared.loadCovers(for: albums)
-                } catch {
-                    debugPrint(error.localizedDescription)
-                }
-            }
+            await loadSidebar()
         }
         .onChange(of: isPhotosModeEnabled) { _, newValue in
             selectedView = .collection
-            if newValue {
-                photosItems = photosManager.fetchTopLevelCollections()
-            } else {
+            if !newValue {
                 photosItems = []
-                Task {
-                    do {
-                        albums = try await DataActor.shared.albumsWithCounts(in: nil, sortedBy: .nameAscending)
-                        await AlbumCoverCache.shared.loadCovers(for: albums)
-                    } catch {
-                        debugPrint(error.localizedDescription)
-                    }
-                }
+            }
+            Task {
+                await loadSidebar()
             }
         }
         .onChange(of: navigation.dataVersion) { _, _ in
@@ -67,16 +49,7 @@ struct MainSplitView: View {
             viewer.displayedThumbnail = nil
             viewer.allPics = []
             Task {
-                if isPhotosModeEnabled {
-                    photosItems = photosManager.fetchTopLevelCollections()
-                } else {
-                    do {
-                        albums = try await DataActor.shared.albumsWithCounts(in: nil, sortedBy: .nameAscending)
-                        await AlbumCoverCache.shared.loadCovers(for: albums)
-                    } catch {
-                        debugPrint(error.localizedDescription)
-                    }
-                }
+                await loadSidebar()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .dataActorDidMutateLocally)) { _ in
@@ -119,11 +92,23 @@ struct MainSplitView: View {
             LibraryManagerSheet()
                 .environmentObject(libraryManager)
                 .environmentObject(navigation)
-                .environment(concurrency)
                 .environment(imageMigration)
                 .macSheetSizing()
         }
 #endif
+    }
+
+    private func loadSidebar() async {
+        guard !isPhotosModeEnabled else {
+            photosItems = photosManager.fetchTopLevelCollections()
+            return
+        }
+        do {
+            albums = try await DataActor.shared.albumsWithCounts(in: nil, sortedBy: .nameAscending)
+            await AlbumCoverCache.shared.loadCovers(for: albums)
+        } catch {
+            debugPrint(error.localizedDescription)
+        }
     }
 
     @ViewBuilder var splitView: some View {
@@ -160,8 +145,8 @@ struct MainSplitView: View {
         case .albums: String(localized: "ViewTitle.Albums")
         case .pics: String(localized: "ViewTitle.Pics")
         case .album(let album): album.name
-        case .photosAlbum(let wrapper): wrapper.collection.localizedTitle ?? ""
-        case .photosFolder(let wrapper): wrapper.collectionList.localizedTitle ?? ""
+        case .photosAlbum(let wrapper): wrapper.object.localizedTitle ?? ""
+        case .photosFolder(let wrapper): wrapper.object.localizedTitle ?? ""
         default: isPhotosModeEnabled
             ? String(localized: "ViewTitle.Photos")
             : libraryManager.displayName(for: libraryManager.currentLibrary)
@@ -222,7 +207,7 @@ struct MainSplitView: View {
                             switch item {
                             case .album(let collection):
                                 NavigationLink(value: ViewPath.photosAlbum(
-                                    album: PHAssetCollectionWrapper(collection: collection))) {
+                                    album: PHObjectWrapper(object: collection))) {
                                     Label {
                                         Text(collection.localizedTitle ?? String(
                                             localized: "Import.Albums.Untitled", table: "Import"))
@@ -232,7 +217,7 @@ struct MainSplitView: View {
                                 }
                             case .folder(let folder):
                                 NavigationLink(value: ViewPath.photosFolder(
-                                    folder: PHCollectionListWrapper(collectionList: folder))) {
+                                    folder: PHObjectWrapper(object: folder))) {
                                     Label {
                                         Text(folder.localizedTitle ?? String(
                                             localized: "Import.Albums.Untitled", table: "Import"))
@@ -286,7 +271,7 @@ struct MainSplitView: View {
             case .album(let album): AlbumNavigationStack(album: album)
             case .photosAlbum(let wrapper):
                 NavigationStack {
-                    PhotosAlbumContentView(collection: wrapper.collection)
+                    PhotosAlbumContentView(collection: wrapper.object)
                 }
             case .photosFolder(let wrapper):
                 PhotosFolderNavigationStack(wrapper: wrapper)

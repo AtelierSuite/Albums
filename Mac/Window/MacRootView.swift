@@ -2,7 +2,6 @@ import Engine
 import StoreKit
 import SwiftUI
 import TipKit
-import UserNotifications
 
 struct MacRootView: View {
 
@@ -28,9 +27,11 @@ struct MacRootView: View {
     @State var welcomeVersion: String = ""
     @State var backupFile: BackupFile?
     @State var isShowingInternals: Bool = false
+    #if DEBUG
     @State var isSeedingData: Bool = false
     @State var seedCurrent: Int = 0
     @State var seedTotal: Int = 0
+    #endif
 
     var body: some View {
         MainSplitView()
@@ -57,7 +58,6 @@ struct MacRootView: View {
                 pipManager.setup()
             }
             .task {
-                UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
                 await libraryManager.loadLibraries()
                 AlbumsShortcuts.updateAppShortcutParameters()
                 await imageMigration.runPendingMigrations()
@@ -135,6 +135,7 @@ struct MacRootView: View {
                 }
                 .macSheetSizing()
             }
+            #if DEBUG
             .sheet(isPresented: $isSeedingData) {
                 StatusView(type: .inProgress,
                            title: .custom("Generating sample data…"),
@@ -143,6 +144,7 @@ struct MacRootView: View {
                     .frame(width: 360.0, height: 240.0)
                     .interactiveDismissDisabled()
             }
+            #endif
             .sheet(isPresented: Binding(
                 get: { imageMigration.isMigrating },
                 set: { _ in }
@@ -177,8 +179,10 @@ struct MacRootView: View {
             }
         case "internals":
             isShowingInternals = true
+        #if DEBUG
         case "entrophyrocks":
             generateSampleData(from: url)
+        #endif
         case "reonboard":
             presentWelcome()
         default:
@@ -195,6 +199,7 @@ struct MacRootView: View {
         }
     }
 
+    #if DEBUG
     private func generateSampleData(from url: URL) {
         let (picCount, albumCount, legacyBlobs) = DeepLinkRouter.sampleDataCounts(from: url)
         Task { @MainActor in
@@ -214,6 +219,7 @@ struct MacRootView: View {
             navigation.signalDataDeleted()
         }
     }
+    #endif
 
     private func promptForReviewIfNeeded() {
         let currentVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""

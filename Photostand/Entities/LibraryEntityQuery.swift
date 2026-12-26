@@ -1,5 +1,4 @@
 import AppIntents
-import WidgetKit
 
 extension LibraryEntity {
     static let defaultQuery = LibraryEntityQuery()
@@ -11,13 +10,19 @@ extension LibraryEntity {
 
 struct LibraryEntityQuery: EntityQuery {
     func entities(for identifiers: [String]) async throws -> [LibraryEntity] {
-        PhotostandDatabase.fetchAllLibraries()
+        guard !PhotostandDatabase.isAppLocked else {
+            return identifiers.map {
+                LibraryEntity(id: $0, name: String(localized: "Widget.Placeholder.Locked", table: "Widgets"))
+            }
+        }
+        return PhotostandDatabase.fetchAllLibraries()
             .filter { identifiers.contains($0.id) }
             .map { LibraryEntity.entity(from: $0) }
     }
 
     func suggestedEntities() async throws -> [LibraryEntity] {
-        sorted(PhotostandDatabase.fetchAllLibraries()).map { LibraryEntity.entity(from: $0) }
+        guard !PhotostandDatabase.isAppLocked else { return [] }
+        return sorted(PhotostandDatabase.fetchAllLibraries()).map { LibraryEntity.entity(from: $0) }
     }
 
     private func sorted(_ records: [PhotostandDatabase.LibraryRecord]) -> [PhotostandDatabase.LibraryRecord] {

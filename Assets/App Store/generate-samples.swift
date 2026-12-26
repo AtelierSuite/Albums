@@ -146,9 +146,8 @@ final class SVG {
         add("<circle cx=\"\(f(posX))\" cy=\"\(f(posY))\" r=\"\(f(radius))\" fill=\"\(fill)\" opacity=\"\(f(opacity))\"/>")
     }
 
-    func path(_ data: String, fill: String, opacity: Double = 1, stroke: String? = nil, strokeWidth: Double = 0) {
-        let strokeAttributes = stroke.map { " stroke=\"\($0)\" stroke-width=\"\(f(strokeWidth))\" stroke-linecap=\"round\"" } ?? ""
-        add("<path d=\"\(data)\" fill=\"\(fill)\" opacity=\"\(f(opacity))\"\(strokeAttributes)/>")
+    func path(_ data: String, fill: String, opacity: Double = 1) {
+        add("<path d=\"\(data)\" fill=\"\(fill)\" opacity=\"\(f(opacity))\"/>")
     }
 
     var document: String {

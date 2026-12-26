@@ -4,7 +4,6 @@ import SwiftUI
 struct AlbumMoveMenu: View {
 
     var album: Album
-    var totalAlbumCount: Int
     var onMoved: () -> Void
     var onOtherLibraries: () -> Void
 

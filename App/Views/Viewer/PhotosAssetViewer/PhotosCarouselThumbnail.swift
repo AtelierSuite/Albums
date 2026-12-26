@@ -13,26 +13,7 @@ struct PhotosCarouselThumbnail: View {
     @State private var requestID: PHImageRequestID?
 
     var body: some View {
-        Rectangle()
-            .fill(.primary.opacity(0.05))
-            .frame(width: 48.0, height: 48.0)
-            .overlay {
-                if let thumbnail {
-                    Image(platformImage: thumbnail)
-                        .resizable()
-                        .scaledToFill()
-                }
-            }
-            .clipped()
-            .clipShape(.rect(cornerRadius: 4.0))
-            .overlay {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: 4.0)
-                        .stroke(.accent, lineWidth: 2.0)
-                }
-            }
-            .opacity(isSelected ? 1.0 : 0.6)
-            .animation(.smooth.speed(2), value: isSelected)
+        ViewerCarouselThumbnailFrame(image: thumbnail, isSelected: isSelected)
             .task(id: asset.localIdentifier) {
                 loadThumbnail()
             }

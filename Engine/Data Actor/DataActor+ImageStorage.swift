@@ -31,14 +31,14 @@ extension DataActor {
         }
     }
 
-    public nonisolated func imageFileURL(forRelativePath path: String) -> URL {
+    public nonisolated func mediaFileURL(forRelativePath path: String) -> URL {
         databaseURL
             .deletingLastPathComponent()
             .appendingPathComponent(path)
     }
 
-    public func deleteImageFile(atRelativePath path: String) {
-        let fileURL = imageFileURL(forRelativePath: path)
+    public func deleteMediaFile(atRelativePath path: String) {
+        let fileURL = mediaFileURL(forRelativePath: path)
         try? FileManager.default.removeItem(at: fileURL)
     }
 

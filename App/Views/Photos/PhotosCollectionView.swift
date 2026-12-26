@@ -27,7 +27,6 @@ struct PhotosCollectionView: View {
     @State var isAddingAlbum: Bool = false
     @State var newAlbumName: String = ""
     @State var albumToRename: PHAssetCollection?
-    @State var renameText: String = ""
     @State var albumToDelete: PHAssetCollection?
     @State var folderToDelete: PHCollectionList?
     @State var albumToMove: PHAssetCollection?
@@ -53,7 +52,7 @@ struct PhotosCollectionView: View {
             case .authorized, .limited:
                 collectionContent
             case .denied, .restricted:
-                photosAccessDeniedView
+                PhotosAccessDeniedView()
             default:
                 ProgressView()
                     .macSpinnerSize()
@@ -67,13 +66,9 @@ struct PhotosCollectionView: View {
         }
         .navigationTitle(String(localized: "ViewTitle.Photos"))
         .searchable(text: $searchText, prompt: Text("Albums.Search.Prompt", tableName: "Albums"))
-        .onChange(of: searchText) { _, newValue in
+        .onChange(of: searchText) { _, _ in
             withAnimation(.smooth.speed(2.0)) {
-                if newValue.isEmpty {
-                    searchResults = nil
-                } else {
-                    searchResults = photosManager.searchAlbums(matching: newValue).sortedAlbums(by: albumSort)
-                }
+                refreshSearchResults()
             }
         }
         .onChange(of: picSort) { _, _ in
@@ -112,7 +107,7 @@ struct PhotosCollectionView: View {
             set: { if !$0 { albumToRename = nil } }
         )) {
             if let collection = albumToRename {
-                photosRenameAlbumSheet(collection)
+                RenamePhotosAlbumSheet(collection: collection, onRenamed: refreshCollections)
             }
         }
         .sheet(isPresented: Binding(
@@ -120,7 +115,7 @@ struct PhotosCollectionView: View {
             set: { if !$0 { albumToMove = nil } }
         )) {
             if let collection = albumToMove {
-                photosMoveFolderSheet(collection)
+                MovePhotosAlbumSheet(collection: collection, onMoved: refreshCollections)
             }
         }
         .confirmationDialog("Shared.DeleteConfirmation.Album",

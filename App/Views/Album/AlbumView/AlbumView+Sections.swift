@@ -12,8 +12,8 @@ extension AlbumView {
                     } else {
                         SectionHeader(title: String(localized: "Albums.Albums", table: "Albums"),
                                       count: albums.count) {
-                            AlbumViewStylePicker(selection: $albumStyleState)
-                            AlbumSortPicker(selection: $albumSortState)
+                            AlbumViewStylePicker(selection: $albumStyle)
+                            AlbumSortPicker(selection: $albumSort)
                         }
                     }
                 }
@@ -21,7 +21,7 @@ extension AlbumView {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
             if hasAlbumItems {
-                AlbumsSection(albums: albums, style: albumStyleState,
+                AlbumsSection(albums: albums, style: albumStyle,
                              columnCount: albumColumnCount,
                              onColumnCountChange: setAlbumColumnCount,
                              hideSectionHeaders: hideSectionHeaders,
@@ -39,7 +39,7 @@ extension AlbumView {
                 } onDropFiles: { urls, album in
                     importFiles(urls, into: album)
                 } moveMenu: { album in
-                    AlbumMoveMenu(album: album, totalAlbumCount: totalAlbumCount) {
+                    AlbumMoveMenu(album: album) {
                         refreshAlbumsAndSet()
                     } onOtherLibraries: {
                         movePayload = .album(album)
@@ -131,8 +131,7 @@ extension AlbumView {
                         title: "Shared.MoveTo",
                         systemImage: "tray.and.arrow.down",
                         pics: isSelectingPics ? selectedPics : [pic],
-                        containingAlbum: currentAlbum,
-                        totalAlbumCount: totalAlbumCount
+                        containingAlbum: currentAlbum
                     ) {
                         refreshDataAfterPicMoved()
                     } onOtherLibraries: {

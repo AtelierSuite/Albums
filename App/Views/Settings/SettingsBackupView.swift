@@ -150,20 +150,9 @@ struct SettingsBackupView: View {
         }
     }
 
-    @ViewBuilder
     private func completion(title: StatusView.StatusTitle, isError: Bool,
                             message: StatusView.StatusTitle?) -> some View {
-        VStack(alignment: .center, spacing: 16.0) {
-            StatusView(type: isError ? .error : .success, title: title, message: message)
-            Button { dismiss() } label: {
-                Text("Shared.OK").bold()
-            }
-            .tint(.accent)
-            .buttonStyle(.glassProminent)
-            .buttonBorderShape(.capsule)
-            .controlSize(.extraLarge)
-            .buttonSizing(.flexible)
-        }
+        ExportCompletionView(title: title, isError: isError, message: message) { dismiss() }
     }
 
     private func byteString(_ bytes: Int64) -> String {

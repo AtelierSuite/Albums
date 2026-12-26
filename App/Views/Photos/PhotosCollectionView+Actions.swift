@@ -9,10 +9,8 @@ extension PhotosCollectionView {
         Task {
             do {
                 try await photosManager.deleteAlbum(album)
-                await MainActor.run {
-                    albumToDelete = nil
-                    refreshCollections()
-                }
+                albumToDelete = nil
+                refreshCollections()
             } catch {
                 debugPrint(error.localizedDescription)
             }
@@ -24,10 +22,8 @@ extension PhotosCollectionView {
         Task {
             do {
                 try await photosManager.deleteFolder(folder)
-                await MainActor.run {
-                    folderToDelete = nil
-                    refreshCollections()
-                }
+                folderToDelete = nil
+                refreshCollections()
             } catch {
                 debugPrint(error.localizedDescription)
             }
@@ -40,6 +36,13 @@ extension PhotosCollectionView {
 
     func refreshCollections() {
         items = photosManager.fetchTopLevelCollections().sortedAlbums(by: albumSort)
+        refreshSearchResults()
+    }
+
+    func refreshSearchResults() {
+        searchResults = searchText.isEmpty
+            ? nil
+            : photosManager.searchAlbums(matching: searchText).sortedAlbums(by: albumSort)
     }
 
     func addDroppedAsset(_ transferable: PHAssetTransferable, to collection: PHAssetCollection) {
@@ -49,15 +52,14 @@ extension PhotosCollectionView {
             do {
                 try await photosManager.addAssets([asset], to: collection)
                 let updatedAssets = oriented(await photosManager.fetchAssetsNotInAnyAlbum())
-                await MainActor.run {
-                    withAnimation(.smooth.speed(2.0)) {
-                        rootAssets = updatedAssets
-                        refreshCollections()
-                        coverRefreshID += 1
-                    }
+                withAnimation(.smooth.speed(2.0)) {
+                    rootAssets = updatedAssets
+                    refreshCollections()
+                    coverRefreshID += 1
                 }
             } catch {
                 debugPrint(error.localizedDescription)
+                ToastManager.shared.showPhotosChangeFailure()
             }
         }
     }

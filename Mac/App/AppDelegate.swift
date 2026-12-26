@@ -68,22 +68,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
               let item = SpotlightItemID(identifier) else { return false }
         showMainWindow()
         Task {
-            if let destination = await spotlightDestination(for: item) {
+            if let destination = await DeepLinkRouter.destination(for: item) {
                 IntentNavigator.shared.open(destination)
             }
         }
         return true
-    }
-
-    private func spotlightDestination(for item: SpotlightItemID) async -> IntentNavigator.Destination? {
-        switch item.kind {
-        case .album:
-            return .album(id: item.itemID, libraryID: item.libraryID)
-        case .pic:
-            let pics = try? await DataActor.instance(for: item.libraryID).pics(withIDs: [item.itemID])
-            guard let pic = pics?.first else { return nil }
-            return .pic(id: pic.id, albumID: pic.containingAlbumID, libraryID: item.libraryID)
-        }
     }
 
     @objc func showMainWindow(_ sender: Any? = nil) {

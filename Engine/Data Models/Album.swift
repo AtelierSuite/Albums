@@ -12,11 +12,6 @@ public final class Album: Identifiable, Hashable, @unchecked Sendable {
     public var parentAlbumID: String?
     public var dateCreated: Date
 
-    // Transient relationships (populated after fetch)
-    public var childAlbums: [Album]?
-    public var childPics: [Pic]?
-
-    // Lightweight counts (populated without loading children)
     public var childAlbumCount: Int?
     public var childPicCount: Int?
 
@@ -49,18 +44,11 @@ public final class Album: Identifiable, Hashable, @unchecked Sendable {
     }
 
     public func albumCount() -> Int {
-        return childAlbumCount ?? childAlbums?.count ?? 0
+        childAlbumCount ?? 0
     }
 
     public func picCount() -> Int {
-        return childPicCount ?? childPics?.count ?? 0
-    }
-
-    public func cover() -> PlatformImage {
-        if let coverPhoto, let image = PlatformImage(data: coverPhoto) {
-            return image
-        }
-        return PlatformImage(named: "Album.Generic")!
+        childPicCount ?? 0
     }
 
     public static func makeCover(_ data: Data?) -> Data? {

@@ -2,7 +2,6 @@ import AppKit
 import Engine
 
 enum UIUserInterfaceIdiom {
-    case unspecified
     case phone
     case pad
     case mac
@@ -19,7 +18,6 @@ final class UIApplication {
 
     enum State {
         case active
-        case inactive
         case background
     }
 
@@ -52,9 +50,8 @@ final class UIApplication {
 
     func setAlternateIconName(_ alternateIconName: String?) async throws {}
 
-    func open(_ url: URL, options: [AnyHashable: Any] = [:], completionHandler: ((Bool) -> Void)? = nil) {
-        let opened = NSWorkspace.shared.open(url)
-        completionHandler?(opened)
+    func open(_ url: URL) {
+        NSWorkspace.shared.open(url)
     }
 }
 
@@ -86,9 +83,5 @@ final class UIPasteboard {
 extension NSImage {
     func byPreparingForDisplay() async -> NSImage? {
         self
-    }
-
-    func byPreparingThumbnail(ofSize size: CGSize) async -> NSImage? {
-        preparingThumbnail(of: size)
     }
 }

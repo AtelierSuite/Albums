@@ -25,7 +25,7 @@ extension PhotosFolderView {
         } else {
             items = photosManager.fetchCollections(in: folder).sortedAlbums(by: albumSort)
         }
-        hasFetched = true
+        refreshSearchResults()
     }
 
     func confirmDeletePhotosAlbum() {
@@ -33,11 +33,8 @@ extension PhotosFolderView {
         Task {
             do {
                 try await photosManager.deleteAlbum(album)
-                await MainActor.run {
-                    albumToDelete = nil
-                    hasFetched = false
-                    fetchContent()
-                }
+                albumToDelete = nil
+                fetchContent()
             } catch {
                 debugPrint(error.localizedDescription)
             }
@@ -49,15 +46,18 @@ extension PhotosFolderView {
         Task {
             do {
                 try await photosManager.deleteFolder(folder)
-                await MainActor.run {
-                    folderToDelete = nil
-                    hasFetched = false
-                    fetchContent()
-                }
+                folderToDelete = nil
+                fetchContent()
             } catch {
                 debugPrint(error.localizedDescription)
             }
         }
+    }
+
+    func refreshSearchResults() {
+        searchResults = searchText.isEmpty
+            ? nil
+            : photosManager.searchAlbums(matching: searchText).sortedAlbums(by: albumSort)
     }
 
     func addDroppedAsset(_ transferable: PHAssetTransferable, to collection: PHAssetCollection) {
@@ -66,14 +66,13 @@ extension PhotosFolderView {
         Task {
             do {
                 try await photosManager.addAssets([asset], to: collection)
-                await MainActor.run {
-                    withAnimation(.smooth.speed(2.0)) {
-                        fetchContent()
-                        coverRefreshID += 1
-                    }
+                withAnimation(.smooth.speed(2.0)) {
+                    fetchContent()
+                    coverRefreshID += 1
                 }
             } catch {
                 debugPrint(error.localizedDescription)
+                ToastManager.shared.showPhotosChangeFailure()
             }
         }
     }

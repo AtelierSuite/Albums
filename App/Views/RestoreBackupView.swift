@@ -152,23 +152,19 @@ struct RestoreBackupView: View {
                     let imported = try await DataActor.shared.importFromBackup(
                         at: backupURL, targetAlbumID: targetAlbumID
                     )
-                    await MainActor.run {
-                        importedCount = imported
-                        isImporting = false
-                        isCompleted = true
-                        navigation.dataVersion += 1
-                        Haptics.notify(.success)
-                        UIApplication.shared.isIdleTimerDisabled = false
-                    }
+                    importedCount = imported
+                    isImporting = false
+                    isCompleted = true
+                    navigation.dataVersion += 1
+                    Haptics.notify(.success)
+                    UIApplication.shared.isIdleTimerDisabled = false
                 } catch {
                     let message = Self.message(for: error)
-                    await MainActor.run {
-                        errorMessage = message
-                        isImporting = false
-                        isError = true
-                        Haptics.notify(.error)
-                        UIApplication.shared.isIdleTimerDisabled = false
-                    }
+                    errorMessage = message
+                    isImporting = false
+                    isError = true
+                    Haptics.notify(.error)
+                    UIApplication.shared.isIdleTimerDisabled = false
                 }
             }
         }

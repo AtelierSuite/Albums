@@ -93,7 +93,6 @@ struct LibrariesSidebarPresentations: ViewModifier {
 
     @EnvironmentObject var libraryManager: LibraryManager
     @EnvironmentObject var navigation: NavigationManager
-    @Environment(ConcurrencyManager.self) var concurrency
     @Environment(ImageMigrationManager.self) var imageMigration
 
     @Binding var isCreatingLibrary: Bool
@@ -127,7 +126,6 @@ struct LibrariesSidebarPresentations: ViewModifier {
                 })
                 .environmentObject(libraryManager)
                 .environmentObject(navigation)
-                .environment(concurrency)
                 .environment(imageMigration)
                 .macSheetSizing()
             }

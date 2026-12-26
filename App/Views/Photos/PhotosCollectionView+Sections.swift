@@ -18,7 +18,7 @@ extension PhotosCollectionView {
             .padding([.top], 20.0)
         }
         .onAppear {
-            items = photosManager.fetchTopLevelCollections().sortedAlbums(by: albumSort)
+            refreshCollections()
             if hasFetchedCollections {
                 coverRefreshID += 1
                 if !isFetchingRootAssets {
@@ -102,28 +102,5 @@ extension PhotosCollectionView {
                 PhotosAssetsGrid(namespace: namespace, assets: rootAssets)
             }
         }
-    }
-
-    // MARK: - Access Denied
-
-    var photosAccessDeniedView: some View {
-        VStack(spacing: 16.0) {
-            Image(systemName: "photo.badge.exclamationmark")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 64.0, height: 64.0)
-                .foregroundStyle(.secondary)
-            Text("Import.PhotosAccessDenied", tableName: "Import")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-            Button(String(localized: "Import.OpenSettings", table: "Import")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
-                }
-            }
-            .buttonStyle(.glassProminent)
-            .buttonBorderShape(.capsule)
-        }
-        .padding(40.0)
     }
 }

@@ -3,7 +3,8 @@ import Foundation
 extension OriginalsManager {
 
     func coordinatedCopy(from source: URL, to destination: URL) async -> Bool {
-        await withCheckedContinuation { continuation in
+        guard let identity = verifiedIdentity else { return false }
+        return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let coordinator = NSFileCoordinator()
                 var coordinationError: NSError?
@@ -11,6 +12,7 @@ extension OriginalsManager {
                 coordinator.coordinate(
                     writingItemAt: destination, options: .forReplacing, error: &coordinationError
                 ) { writeURL in
+                    guard identity.isCurrent else { return }
                     do {
                         if FileManager.default.fileExists(atPath: writeURL.path) {
                             try FileManager.default.removeItem(at: writeURL)
@@ -27,7 +29,8 @@ extension OriginalsManager {
     }
 
     func coordinatedWrite(_ data: Data, to destination: URL) async -> Bool {
-        await withCheckedContinuation { continuation in
+        guard let identity = verifiedIdentity else { return false }
+        return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let coordinator = NSFileCoordinator()
                 var coordinationError: NSError?
@@ -35,6 +38,7 @@ extension OriginalsManager {
                 coordinator.coordinate(
                     writingItemAt: destination, options: .forReplacing, error: &coordinationError
                 ) { writeURL in
+                    guard identity.isCurrent else { return }
                     success = (try? data.write(to: writeURL, options: .atomic)) != nil
                 }
                 continuation.resume(returning: success && coordinationError == nil)
@@ -43,7 +47,8 @@ extension OriginalsManager {
     }
 
     func coordinatedReadData(at url: URL) async -> Data? {
-        await withCheckedContinuation { continuation in
+        guard let identity = verifiedIdentity else { return nil }
+        return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let coordinator = NSFileCoordinator()
                 var coordinationError: NSError?
@@ -51,6 +56,7 @@ extension OriginalsManager {
                 coordinator.coordinate(
                     readingItemAt: url, options: [], error: &coordinationError
                 ) { readURL in
+                    guard identity.isCurrent else { return }
                     data = try? Data(contentsOf: readURL)
                 }
                 continuation.resume(returning: data)
@@ -59,6 +65,7 @@ extension OriginalsManager {
     }
 
     func coordinatedDelete(at url: URL) async {
+        guard let identity = verifiedIdentity else { return }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             DispatchQueue.global(qos: .utility).async {
                 let coordinator = NSFileCoordinator()
@@ -66,6 +73,7 @@ extension OriginalsManager {
                 coordinator.coordinate(
                     writingItemAt: url, options: .forDeleting, error: &coordinationError
                 ) { deleteURL in
+                    guard identity.isCurrent else { return }
                     try? FileManager.default.removeItem(at: deleteURL)
                 }
                 continuation.resume()

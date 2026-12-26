@@ -1,10 +1,5 @@
 import XCTest
 
-/// Stages and captures the App Store screenshots.
-///
-/// Driven by `Assets/App Store/capture.sh` and `capture-mac.sh`, which seed the
-/// sample library and say where to write through `SCREENSHOT_DIR` and which
-/// language to use through `SCREENSHOT_LANGUAGE`. Without them the test skips.
 @MainActor
 final class AppStoreScreenshots: XCTestCase {
 
@@ -53,9 +48,6 @@ final class AppStoreScreenshots: XCTestCase {
         }
         directory = URL(fileURLWithPath: path)
         language = environment["SCREENSHOT_LANGUAGE"] ?? "en"
-        if let directory {
-            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        }
     }
 
     func testScreens() throws {
@@ -139,7 +131,7 @@ final class AppStoreScreenshots: XCTestCase {
     }
 
     private func save(_ name: String) throws {
-        let image = capture()
+        let image = XCUIScreen.main.screenshot().image
         let attachment = XCTAttachment(image: image)
         attachment.name = name
         attachment.lifetime = .keepAlways
@@ -147,10 +139,5 @@ final class AppStoreScreenshots: XCTestCase {
         if let directory, let png = image.pngData() {
             try? png.write(to: directory.appendingPathComponent("\(name).png"))
         }
-    }
-
-    private func capture() -> UIImage {
-        let screen = XCUIScreen.main.screenshot().image
-        return screen
     }
 }

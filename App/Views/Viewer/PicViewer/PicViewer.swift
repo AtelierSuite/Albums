@@ -3,7 +3,7 @@ import AVKit
 import Engine
 import SwiftUI
 
-struct PicViewer: View {
+struct PicViewer: ViewerLayout {
 
     @Environment(\.verticalSizeClass) var verticalSizeClass
     @Environment(\.dismiss) var dismiss
@@ -81,7 +81,7 @@ struct PicViewer: View {
         }
         .overlay(alignment: .top) {
             ToastOverlayView(priority: 1) {
-                navigation.signalDataChanged()
+                navigation.signalContentChanged()
             }
         }
         .navigationTitle(displayedPicName)
@@ -213,10 +213,8 @@ struct PicViewer: View {
             videoResolution = nil
             if let albumID = viewer.displayedPic?.containingAlbumID ?? pic.containingAlbumID {
                 let name = await DataActor.shared.album(for: albumID)?.name
-                await MainActor.run {
-                    withAnimation(.smooth.speed(2.0)) {
-                        self.containingAlbumName = name
-                    }
+                withAnimation(.smooth.speed(2.0)) {
+                    self.containingAlbumName = name
                 }
             }
             if viewer.displayedPic?.isVideo == true, let videoURL = viewer.displayedVideoURL {

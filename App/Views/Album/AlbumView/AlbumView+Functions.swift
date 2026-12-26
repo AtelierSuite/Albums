@@ -8,15 +8,9 @@ extension AlbumView {
 
     func reloadPreferencesAndRefreshData() async {
         await loadPreferences()
-        await MainActor.run {
-            albumStyleState = albumStyle
-            albumSortState = albumSort
-        }
         await refreshData()
 #if DEBUG
-        await MainActor.run {
-            openScreenshotTargetsIfNeeded()
-        }
+        openScreenshotTargetsIfNeeded()
 #endif
     }
 
@@ -32,35 +26,13 @@ extension AlbumView {
                 }
             }
             group.addTask {
-                let albums = await self.fetchAlbums()
-                let totalAlbumCount = await DataActor.shared.albumCount()
-                await MainActor.run {
-                    withAnimation {
-                        self.albums = albums
-                    }
-                    self.totalAlbumCount = totalAlbumCount
-                    self.hasFetchedAlbums = true
-                }
-                await AlbumCoverCache.shared.loadCovers(for: albums)
+                await self.refreshAlbums()
             }
             group.addTask {
                 await self.refreshRecentlyDeletedCount()
             }
             group.addTask {
-                // Fetch count first for immediate placeholder layout
-                let count = await DataActor.shared.picCount(in: self.currentAlbum)
-                await MainActor.run {
-                    self.picCount = count
-                    self.hasFetchedPicCount = true
-                }
-                // Then fetch all skeletons (lightweight — no blob data)
-                let pics = await self.fetchPics()
-                await MainActor.run {
-                    withAnimation(.smooth.speed(2.0)) {
-                        self.pics = pics
-                    }
-                    self.hasFetchedPics = true
-                }
+                await self.refreshPics()
             }
         }
     }
@@ -93,9 +65,7 @@ extension AlbumView {
     func refreshRecentlyDeletedCount() async {
         guard currentAlbum == nil else { return }
         let count = await DataActor.shared.recentlyDeletedCount()
-        await MainActor.run {
-            recentlyDeletedCount = count
-        }
+        recentlyDeletedCount = count
     }
 
     func fetchAlbums() async -> [Album] {
@@ -108,17 +78,18 @@ extension AlbumView {
     }
 
     func refreshAlbumsAndSet() {
-        Task.detached(priority: .userInitiated) {
-            let albums = await fetchAlbums()
-            let totalAlbumCount = await DataActor.shared.albumCount()
-            await MainActor.run {
-                withAnimation {
-                    self.albums = albums
-                }
-                self.totalAlbumCount = totalAlbumCount
-            }
-            await AlbumCoverCache.shared.loadCovers(for: albums)
+        Task {
+            await refreshAlbums()
         }
+    }
+
+    func refreshAlbums() async {
+        let albums = await fetchAlbums()
+        withAnimation {
+            self.albums = albums
+        }
+        hasFetchedAlbums = true
+        await AlbumCoverCache.shared.loadCovers(for: albums)
     }
 
     func fetchPics() async -> [Pic] {
@@ -237,20 +208,19 @@ extension AlbumView {
     }
 
     func refreshPicsAndSet() {
-        Task.detached(priority: .userInitiated) {
-            let count = await DataActor.shared.picCount(in: self.currentAlbum)
-            await MainActor.run {
-                self.picCount = count
-                self.hasFetchedPicCount = true
-            }
-            let pics = await self.fetchPics()
-            await MainActor.run {
-                withAnimation(.smooth.speed(2.0)) {
-                    self.pics = pics
-                }
-                self.hasFetchedPics = true
-            }
+        Task {
+            await refreshPics()
         }
+    }
+
+    func refreshPics() async {
+        picCount = await DataActor.shared.picCount(in: currentAlbum)
+        hasFetchedPicCount = true
+        let pics = await fetchPics()
+        withAnimation(.smooth.speed(2.0)) {
+            self.pics = pics
+        }
+        hasFetchedPics = true
     }
 
     func searchLibrary(matching searchText: String) async {
@@ -274,23 +244,18 @@ extension AlbumView {
     func updateBackgroundImage() async {
         guard let currentAlbum, currentAlbum.hasCoverPhoto,
               let coverPhoto = currentAlbum.coverPhoto else {
-            await MainActor.run {
-                backgroundImage = nil
-            }
+            backgroundImage = nil
             return
         }
         let blurred = await Task.detached(priority: .utility) {
             Self.makeBlurredBackground(from: coverPhoto)
         }.value
         guard !Task.isCancelled else { return }
-        await MainActor.run {
-            backgroundImage = blurred
-        }
+        backgroundImage = blurred
     }
 
     private nonisolated static func makeBlurredBackground(from data: Data) -> PlatformImage? {
         guard let sourceImage = PlatformImage(data: data) else { return nil }
-        // Downscale to a small size since this is just a blurry background
         let targetSize = CGSize(width: 64, height: 64)
         let scaledImage = sourceImage.scalePreservingAspectRatio(targetSize: targetSize)
         guard let scaledCGImage = scaledImage.cgImage else { return nil }

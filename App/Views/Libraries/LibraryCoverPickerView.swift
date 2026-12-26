@@ -11,6 +11,7 @@ struct LibraryCoverPickerView: View {
     @State private var pics: [Pic] = []
     @State private var selectedPicIDs: [String] = []
     @State private var isLoaded: Bool = false
+    @State private var canConfirm: Bool = false
 
     private var dataActor: DataActor {
         DataActor.instance(for: library.id)
@@ -66,6 +67,7 @@ struct LibraryCoverPickerView: View {
                     Button(role: .confirm) {
                         save(selectedPicIDs)
                     }
+                    .disabled(!canConfirm)
                 }
                 ToolbarItem(placement: .sheetBottom) {
                     Button(String(localized: "Libraries.Cover.Reset", table: "Libraries")) {
@@ -99,12 +101,16 @@ struct LibraryCoverPickerView: View {
 
     private func load() async {
         let libraryID = library.id
-        let loadedPics = (try? await dataActor.allPicSkeletons()) ?? []
+        guard let loadedPics = try? await dataActor.allPicSkeletons() else {
+            isLoaded = true
+            return
+        }
         let savedIDs = await LibrariesActor.shared.coverPicIDs(forID: libraryID)
         let availableIDs = Set(loadedPics.map(\.id))
         pics = loadedPics
         selectedPicIDs = savedIDs.filter { availableIDs.contains($0) }
         isLoaded = true
+        canConfirm = true
     }
 }
 

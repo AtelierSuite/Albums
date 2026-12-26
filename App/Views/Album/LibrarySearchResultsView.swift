@@ -71,29 +71,10 @@ struct LibrarySearchResultsView: View {
     }
 
     private func row<Thumbnail: View>(
-        title: String, subtitle: String, @ViewBuilder thumbnail: () -> Thumbnail
+        title: String, subtitle: String, @ViewBuilder thumbnail: @escaping () -> Thumbnail
     ) -> some View {
-        HStack(alignment: .center, spacing: 16.0) {
-            thumbnail()
-            VStack(alignment: .leading, spacing: 2.0) {
-                Text(title)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 11.0, height: 11.0)
-                .foregroundStyle(.primary.opacity(0.25))
-                .fontWeight(.bold)
+        AlbumListRowLayout(id: title, title: title, cover: thumbnail) {
+            Text(subtitle)
         }
-        .contentShape(.rect)
-        .padding([.leading, .trailing], 20.0)
-        .padding([.top, .bottom], 8.0)
     }
 }

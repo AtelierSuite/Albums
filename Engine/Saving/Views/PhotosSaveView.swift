@@ -198,10 +198,12 @@ struct PhotosCollectionGrid: View {
         let name = newAlbumName.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
         Task {
-            try? await PhotosSaver.createAlbum(named: name, in: folder)
+            guard let identifier = try? await PhotosSaver.createAlbum(named: name, in: folder) else {
+                Haptics.notify(.error)
+                return
+            }
             collections = PhotosSaver.collections(in: folder)
-            if case .album(let album) = collections.first(where: { $0.title == name }),
-               !selectedIDs.contains(album.localIdentifier) {
+            for case .album(let album) in collections where album.localIdentifier == identifier {
                 toggle(album)
             }
         }

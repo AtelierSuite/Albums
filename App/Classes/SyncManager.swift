@@ -30,7 +30,7 @@ final class SyncManager {
 
     func pushChanges(forLibrary collectionID: String) async {
         let enabledIDs = await LibrariesActor.shared.syncEnabledLibraryIDs()
-        guard enabledIDs.contains(collectionID) else { return }
+        guard enabledIDs.contains(collectionID), await SyncMate.shared.isAccountAvailable() else { return }
         await SyncMate.shared.start()
         await SyncMate.shared.enqueueChanges(forLibrary: collectionID)
         await SyncMate.shared.sendChanges()

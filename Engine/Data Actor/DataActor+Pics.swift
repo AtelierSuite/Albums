@@ -3,7 +3,7 @@ import ImageIO
 @preconcurrency import SQLite
 
 extension DataActor {
-    private var picListColumns: [Expressible] {
+    var picListColumns: [Expressible] {
         [picId, picName, picAlbumId, picDateAdded, picThumbnailData,
          picMediaType, picDuration, picFilePath, picPinnedAt, picThumbnailAspectRatio, picAIContent]
     }
@@ -11,6 +11,10 @@ extension DataActor {
     var picSkeletonColumns: [Expressible] {
         [picId, picName, picAlbumId, picDateAdded, picMediaType, picDuration, picFilePath, picPinnedAt,
          picThumbnailAspectRatio, picAIContent]
+    }
+
+    private func livePics(in album: Album?) -> SQLite.Table {
+        picsTable.filter(picAlbumId == album?.id && picDateDeleted == nil)
     }
 
     public func pics() throws -> [Pic] {
@@ -23,12 +27,7 @@ extension DataActor {
     }
 
     public func pics(in album: Album?, order: SortOrder) throws -> [Pic] {
-        let baseQuery: SQLite.Table
-        if let albumID = album?.id {
-            baseQuery = picsTable.filter(picAlbumId == albumID && picDateDeleted == nil)
-        } else {
-            baseQuery = picsTable.filter(picAlbumId == nil && picDateDeleted == nil)
-        }
+        let baseQuery = livePics(in: album)
         fillMissingThumbnailAspectRatios(in: baseQuery)
         let orderedQuery = (order == .reverse ? baseQuery.order(picDateAdded.desc) :
                                                 baseQuery.order(picDateAdded.asc))
@@ -47,12 +46,7 @@ extension DataActor {
     }
 
     public func picSkeletons(in album: Album?, order: SortOrder) throws -> [Pic] {
-        let baseQuery: SQLite.Table
-        if let albumID = album?.id {
-            baseQuery = picsTable.filter(picAlbumId == albumID && picDateDeleted == nil)
-        } else {
-            baseQuery = picsTable.filter(picAlbumId == nil && picDateDeleted == nil)
-        }
+        let baseQuery = livePics(in: album)
         fillMissingThumbnailAspectRatios(in: baseQuery)
         let orderedQuery = (order == .reverse ? baseQuery.order(picDateAdded.desc) :
                                                 baseQuery.order(picDateAdded.asc))
@@ -61,12 +55,7 @@ extension DataActor {
     }
 
     public func picSkeletons(in album: Album?, order: SortOrder, limit: Int, offset: Int) throws -> [Pic] {
-        let baseQuery: SQLite.Table
-        if let albumID = album?.id {
-            baseQuery = picsTable.filter(picAlbumId == albumID && picDateDeleted == nil)
-        } else {
-            baseQuery = picsTable.filter(picAlbumId == nil && picDateDeleted == nil)
-        }
+        let baseQuery = livePics(in: album)
         let orderedQuery = (order == .reverse ? baseQuery.order(picDateAdded.desc) :
                                                 baseQuery.order(picDateAdded.asc))
             .select(picSkeletonColumns)
@@ -75,12 +64,7 @@ extension DataActor {
     }
 
     public func picSkeletonsByName(in album: Album?, order: SortOrder) throws -> [Pic] {
-        let baseQuery: SQLite.Table
-        if let albumID = album?.id {
-            baseQuery = picsTable.filter(picAlbumId == albumID && picDateDeleted == nil)
-        } else {
-            baseQuery = picsTable.filter(picAlbumId == nil && picDateDeleted == nil)
-        }
+        let baseQuery = livePics(in: album)
         fillMissingThumbnailAspectRatios(in: baseQuery)
         let query = baseQuery.select(picSkeletonColumns)
         let pics = try database.safeRows(query).map { picFrom(row: $0) }
@@ -91,12 +75,7 @@ extension DataActor {
     }
 
     public func picCount(in album: Album?) -> Int {
-        let query: SQLite.Table
-        if let albumID = album?.id {
-            query = picsTable.filter(picAlbumId == albumID && picDateDeleted == nil)
-        } else {
-            query = picsTable.filter(picAlbumId == nil && picDateDeleted == nil)
-        }
+        let query = livePics(in: album)
         return (try? database.scalar(query.count)) ?? 0
     }
 
@@ -176,7 +155,7 @@ extension DataActor {
             let mediaType = (try? row.get(picMediaType)) ?? 0
             if mediaType == MediaType.pic.rawValue,
                let path = try? row.get(picFilePath),
-               let data = try? Data(contentsOf: imageFileURL(forRelativePath: path)),
+               let data = try? Data(contentsOf: mediaFileURL(forRelativePath: path)),
                !data.isEmpty {
                 return data
             }
@@ -184,7 +163,7 @@ extension DataActor {
         let blobQuery = picsTable
             .filter(picId == id)
             .select(picData)
-        return try? database.pluck(blobQuery).flatMap { try? $0.get(picData) }
+        return (try? database.pluck(blobQuery).flatMap { try? $0.get(picData) }).flatMap { $0.isEmpty ? nil : $0 }
     }
 
     public func rawBlobData(forPicWithID id: String) -> Data? {
@@ -202,7 +181,7 @@ extension DataActor {
         let now = dateAdded ?? Date.now
         let thumbnailData = Pic.makeThumbnail(data)
         guard let relativePath = saveImageFile(data, id: id) else { return nil }
-        _ = try? database.run(picsTable.insert(
+        let insert = picsTable.insert(
             picId <- id,
             picName <- name,
             picAlbumId <- albumID,
@@ -212,7 +191,11 @@ extension DataActor {
             picFilePath <- relativePath,
             syncDirty <- true,
             syncLastModified <- now.timeIntervalSince1970
-        ))
+        )
+        guard (try? database.run(insert)) != nil else {
+            deleteMediaFile(atRelativePath: relativePath)
+            return nil
+        }
         notifyLocalMutation()
         return id
     }
@@ -231,9 +214,9 @@ extension DataActor {
         guard let relativePath = saveVideoFile(data, id: id, fileExtension: fileExtension) else {
             return nil
         }
-        let videoURL = videoFileURL(forRelativePath: relativePath)
+        let videoURL = mediaFileURL(forRelativePath: relativePath)
         let thumbnailData = await Pic.makeVideoThumbnail(videoURL)
-        _ = try? database.run(picsTable.insert(
+        let insert = picsTable.insert(
             picId <- id,
             picName <- name,
             picAlbumId <- albumID,
@@ -244,7 +227,11 @@ extension DataActor {
             picFilePath <- relativePath,
             syncDirty <- true,
             syncLastModified <- now.timeIntervalSince1970
-        ))
+        )
+        guard (try? database.run(insert)) != nil else {
+            deleteMediaFile(atRelativePath: relativePath)
+            return nil
+        }
         notifyLocalMutation()
         return id
     }
@@ -318,33 +305,11 @@ extension DataActor {
         notifyLocalMutation()
     }
 
-    public func updateThumbnail(forPicWithID picID: String, thumbnailData: Data?) {
-        let query = picsTable.filter(picId == picID)
-        _ = try? database.run(query.update(
-            picThumbnailData <- thumbnailData, syncDirty <- true, syncLastModified <- syncTimestamp
-        ))
-        notifyLocalMutation()
-    }
-
     private func containingAlbumID(forPicWithID picID: String) -> String? {
         let query = picsTable
             .filter(picId == picID)
             .select(picAlbumId)
         return try? database.pluck(query).flatMap { try? $0.get(picAlbumId) }
-    }
-
-    public func deletePic(withID picID: String) {
-        let selectQuery = picsTable.filter(picId == picID).select(picFilePath)
-        if let row = try? database.pluck(selectQuery),
-           let path = try? row.get(picFilePath) {
-            deleteMediaFile(atRelativePath: path)
-        }
-        if picWasSynced(id: picID) {
-            recordTombstone(id: picID, recordType: SyncRecordType.pic)
-        }
-        let query = picsTable.filter(picId == picID)
-        _ = try? database.run(query.delete())
-        notifyLocalMutation()
     }
 
     public func deletePics(withIDs picIDs: [String]) {
@@ -363,34 +328,11 @@ extension DataActor {
         notifyLocalMutation()
     }
 
-    private func deleteMediaFile(atRelativePath path: String) {
-        if isImagePath(path) {
-            deleteImageFile(atRelativePath: path)
-        } else {
-            deleteVideoFile(atRelativePath: path)
-        }
-    }
-
     public func videoURL(forPicWithID picID: String) -> URL? {
         let query = picsTable.filter(picId == picID).select(picFilePath)
         guard let row = try? database.pluck(query),
               let path = (try? row.get(picFilePath)) ?? nil else { return nil }
-        let url = videoFileURL(forRelativePath: path)
+        let url = mediaFileURL(forRelativePath: path)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
-    }
-
-    // MARK: - Thumbnails
-
-    public func deleteAllThumbnails() {
-        _ = try? database.run(picsTable.update(picThumbnailData <- nil))
-    }
-
-    // MARK: - Delete All
-
-    public func deleteAll() {
-        try? FileManager.default.removeItem(at: imagesDirectoryURL())
-        try? FileManager.default.removeItem(at: videosDirectoryURL())
-        _ = try? database.run(picsTable.delete())
-        _ = try? database.run(albumsTable.delete())
     }
 }

@@ -3,7 +3,6 @@ import SwiftUI
 
 extension AlbumCover {
 
-    /// Album cover (local database)
     struct AsyncAlbumCover: View {
 
         var album: Album

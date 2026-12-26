@@ -25,10 +25,14 @@ struct PhotostandEntryView: SwiftUI.View {
 
     var placeholder: some SwiftUI.View {
         VStack(spacing: 4) {
-            Image(systemName: "photo.on.rectangle")
+            Image(systemName: entry.isLocked ? "lock.fill" : "photo.on.rectangle")
                 .font(.largeTitle)
                 .foregroundStyle(.secondary)
-            if entry.albumID == nil {
+            if entry.isLocked {
+                Text("Widget.Placeholder.Locked", tableName: "Widgets")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if entry.albumID == nil {
                 Text("Photostand.Placeholder.SelectAlbum", tableName: "Widgets")
                     .font(.caption)
                     .foregroundStyle(.secondary)

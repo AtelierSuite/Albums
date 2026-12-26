@@ -29,13 +29,9 @@ extension AlbumView {
         }
     }
 
-    func deletePic(_ pic: Pic?) {
-        if let pic {
-            isConfirmingDeletePic = true
-            picPendingDeletion = pic
-        } else {
-            isConfirmingDeleteSelectedPics = true
-        }
+    func deletePic(_ pic: Pic) {
+        isConfirmingDeletePic = true
+        picPendingDeletion = pic
     }
 
     func deletePics() {

@@ -43,6 +43,14 @@ struct PhotostandDatabase {
         let imageData: Data
     }
 
+    static var isAppLocked: Bool {
+        UserDefaults(suiteName: appGroupID)?.bool(forKey: "AppLockEnabled") ?? false
+    }
+
+    static func resolvedLibraryID(albumID: String, albumLibraryID: String, selectedLibraryID: String?) -> String {
+        albumID == rootAlbumID ? selectedLibraryID ?? albumLibraryID : albumLibraryID
+    }
+
     private static func appGroupURL() -> URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)
     }
@@ -126,17 +134,8 @@ struct PhotostandDatabase {
         libraryID: String = defaultLibraryID,
         maxDimension: CGFloat = 800
     ) -> WidgetPic? {
-        let idQuery = livePicsTable(in: database)
-            .filter(albumFilter(albumID))
-            .filter(picMediaType == 0)
-            .select(picId)
-            .order(Expression<Int>.random())
-            .limit(1)
-        guard let idRow = try? database.pluck(idQuery),
-              let randomId = try? idRow.get(picId),
-              let data = rawPicData(forID: randomId, using: database, libraryID: libraryID),
-              let imageData = WidgetImage.downsampled(data: data, maxDimension: maxDimension) else { return nil }
-        return WidgetPic(id: randomId, imageData: imageData)
+        fetchRandomPics(using: database, albumID: albumID, libraryID: libraryID,
+                        count: 1, maxDimension: maxDimension).first
     }
 
     static func fetchRandomPics(
@@ -146,6 +145,17 @@ struct PhotostandDatabase {
         maxDimension: CGFloat = 800
     ) -> [WidgetPic] {
         guard let database = openDatabase(forLibraryID: libraryID) else { return [] }
+        return fetchRandomPics(using: database, albumID: albumID, libraryID: libraryID,
+                               count: count, maxDimension: maxDimension)
+    }
+
+    private static func fetchRandomPics(
+        using database: Connection,
+        albumID: String,
+        libraryID: String,
+        count: Int,
+        maxDimension: CGFloat
+    ) -> [WidgetPic] {
         let idQuery = livePicsTable(in: database)
             .filter(albumFilter(albumID))
             .filter(picMediaType == 0)

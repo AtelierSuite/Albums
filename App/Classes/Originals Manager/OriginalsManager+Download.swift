@@ -29,32 +29,18 @@ extension OriginalsManager {
         return await waitForDownload(url) == .downloaded
     }
 
-    func picIDsNotMaterialized(in collectionID: String) async -> [String] {
-        let ids = await DataActor.instance(for: collectionID).allOriginalPicIDs()
-        return ids.filter { id in
-            guard let url = cloudURL(forPicID: id, in: collectionID) else { return false }
-            return !isMaterialized(url)
-        }
-    }
-
     func downloadAllOriginals(in collectionID: String) async {
         let ids = await DataActor.instance(for: collectionID).allOriginalPicIDs()
-        for id in ids {
-            guard let url = cloudURL(forPicID: id, in: collectionID), !isMaterialized(url) else { continue }
-            requestDownload(url)
-        }
+        await prefetchOriginals(picIDs: ids, in: collectionID)
     }
 
     func startAlbumOfflineDownloads(albumID: String, in collectionID: String) async {
-        let ids = await DataActor.instance(for: collectionID).allOriginalPicIDs(inAlbum: albumID)
-        for id in ids {
-            guard let url = cloudURL(forPicID: id, in: collectionID), !isMaterialized(url) else { continue }
-            requestDownload(url)
-        }
+        let ids = await DataActor.instance(for: collectionID).picIDs(inAlbumWithID: albumID)
+        await prefetchOriginals(picIDs: ids, in: collectionID)
     }
 
     func keepAlbumOffline(albumID: String, in collectionID: String) async {
-        let allIDs = await DataActor.instance(for: collectionID).allOriginalPicIDs(inAlbum: albumID)
+        let allIDs = await DataActor.instance(for: collectionID).picIDs(inAlbumWithID: albumID)
         let pending = allIDs.filter { id in
             guard let url = cloudURL(forPicID: id, in: collectionID) else { return false }
             return !isMaterialized(url)

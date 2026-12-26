@@ -10,7 +10,6 @@ enum EntityVision {
 
     struct Result: Sendable {
         let vector: [Float]
-        let labels: [String]
         let visionRevision: Int
     }
 
@@ -30,9 +29,6 @@ enum EntityVision {
         let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
         try? handler.perform([saliencyRequest, printRequest])
 
-        // The common case (full-bleed art) needs no crop, so the print computed
-        // alongside saliency above is reused; only crop-worthy subjects pay for a
-        // second feature-print pass.
         if let cropped = cropForSalientSubject(cgImage, using: saliencyRequest.results?.first) {
             let cropHandler = VNImageRequestHandler(cgImage: cropped, options: [:])
             let cropPrintRequest = VNGenerateImageFeaturePrintRequest()
@@ -40,8 +36,7 @@ enum EntityVision {
                let cropObservation = cropPrintRequest.results?.first {
                 let cropVector = floats(from: cropObservation)
                 if !cropVector.isEmpty {
-                    return Result(vector: cropVector, labels: [],
-                                  visionRevision: cropPrintRequest.revision)
+                    return Result(vector: cropVector, visionRevision: cropPrintRequest.revision)
                 }
             }
         }
@@ -49,7 +44,7 @@ enum EntityVision {
         guard let observation = printRequest.results?.first else { return nil }
         let vector = floats(from: observation)
         guard !vector.isEmpty else { return nil }
-        return Result(vector: vector, labels: [], visionRevision: printRequest.revision)
+        return Result(vector: vector, visionRevision: printRequest.revision)
     }
 
     // MARK: - Saliency crop

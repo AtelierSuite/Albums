@@ -1,3 +1,4 @@
+#if os(macOS)
 import Engine
 import Photos
 import SwiftUI
@@ -13,11 +14,7 @@ struct ViewerWindowContent: View {
     var onDisplayedIDChange: ((String) -> Void)?
     var onEmpty: (() -> Void)?
 
-    #if os(macOS)
     @State private var viewer = ViewerManager()
-    #else
-    @State private var viewer = ViewerManager(allowsShowInAlbum: false)
-    #endif
     @State private var photosViewer = PhotosViewerManager()
     @State private var hasLoaded: Bool = false
 
@@ -43,18 +40,14 @@ struct ViewerWindowContent: View {
                     }
                 }
             }
-            #if os(macOS)
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-            #endif
         }
         .environment(viewer)
         .environment(photosViewer)
         .task {
             await load()
         }
-        #if os(macOS)
         .modifier(ViewerNavigateCommandHandler(viewer: viewer, photosViewer: photosViewer))
-        #endif
         .onChange(of: viewer.displayedPicID) { _, id in
             if !id.isEmpty {
                 onDisplayedIDChange?(id)
@@ -103,7 +96,6 @@ struct ViewerWindowContent: View {
     }
 }
 
-#if os(macOS)
 private struct ViewerNavigateCommandHandler: ViewModifier {
 
     let viewer: ViewerManager

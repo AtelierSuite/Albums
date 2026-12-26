@@ -4,7 +4,8 @@ import Foundation
 extension OriginalsManager {
 
     func libraryOriginalsDirectory(for collectionID: String) -> URL? {
-        FileManager.default.url(forUbiquityContainerIdentifier: Self.containerID)?
+        guard hasVerifiedIdentity else { return nil }
+        return FileManager.default.url(forUbiquityContainerIdentifier: Self.containerID)?
             .appendingPathComponent("Originals", isDirectory: true)
             .appendingPathComponent(collectionID, isDirectory: true)
     }
@@ -51,8 +52,6 @@ extension OriginalsManager {
         return nil
     }
 
-    /// The on-disk name of a pic's original in the ubiquity container (e.g. `<id>.mov` for videos,
-    /// the bare id for images). Used to drive the download-progress query, which matches by filename.
     func cloudOriginalFilename(picID: String, in collectionID: String) -> String? {
         cloudURL(forPicID: picID, in: collectionID)?.lastPathComponent
     }

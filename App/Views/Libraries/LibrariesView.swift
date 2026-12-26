@@ -10,7 +10,6 @@ struct LibrariesView: View {
 
     @EnvironmentObject var navigation: NavigationManager
     @EnvironmentObject var libraryManager: LibraryManager
-    @Environment(ConcurrencyManager.self) var concurrency
     @Environment(ImageMigrationManager.self) var imageMigration
     @Environment(PhotosManager.self) var photosManager
     @Environment(\.scenePhase) var scenePhase
@@ -91,7 +90,6 @@ struct LibrariesView: View {
             })
             .environmentObject(libraryManager)
             .environmentObject(navigation)
-            .environment(concurrency)
             .environment(imageMigration)
             .macSheetSizing()
         }

@@ -142,12 +142,6 @@ extension DataActor {
         }
     }
 
-    public func picWasSynced(id: String) -> Bool {
-        let query = picsTable.filter(picId == id).select(syncCKSystemFields)
-        guard let row = try? database.pluck(query) else { return false }
-        return ((try? row.get(syncCKSystemFields)) ?? nil) != nil
-    }
-
     public func syncedPicIDs(among ids: [String]) -> [String] {
         guard !ids.isEmpty else { return [] }
         let query = picsTable
@@ -247,12 +241,12 @@ extension DataActor {
         let path = (try? row.get(picFilePath)) ?? nil
         switch mediaType {
         case .pic:
-            let url = path.map { imageFileURL(forRelativePath: $0) }
+            let url = path.map { mediaFileURL(forRelativePath: $0) }
             let exists = url.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
             return OriginalLocation(mediaType: .pic, filename: id, localURL: exists ? url : nil)
         case .video:
             let filename = path.map { ($0 as NSString).lastPathComponent }
-            let url = path.map { videoFileURL(forRelativePath: $0) }
+            let url = path.map { mediaFileURL(forRelativePath: $0) }
             let exists = url.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
             return OriginalLocation(mediaType: .video, filename: filename, localURL: exists ? url : nil)
         }
@@ -282,21 +276,16 @@ extension DataActor {
         (try? database.safeRows(picsTable.select(picId)).map { $0[picId] }) ?? []
     }
 
-    public func allOriginalPicIDs(inAlbum albumID: String) -> [String] {
-        let query = picsTable.filter(picAlbumId == albumID && picDateDeleted == nil).select(picId)
-        return (try? database.safeRows(query).map { $0[picId] }) ?? []
-    }
-
     public func evictLocalOriginal(picID: String) {
         let query = picsTable.filter(picId == picID).select(picFilePath, picMediaType)
         guard let row = try? database.pluck(query),
               let path = (try? row.get(picFilePath)) ?? nil else { return }
         let mediaType = MediaType(rawValue: (try? row.get(picMediaType)) ?? 0) ?? .pic
         if mediaType == .video {
-            deleteVideoFile(atRelativePath: path)
+            deleteMediaFile(atRelativePath: path)
             _ = try? database.run(picsTable.filter(picId == picID).update(picFilePath <- nil))
         } else if isImagePath(path) {
-            deleteImageFile(atRelativePath: path)
+            deleteMediaFile(atRelativePath: path)
             _ = try? database.run(picsTable.filter(picId == picID).update(picFilePath <- nil))
         }
     }
@@ -305,70 +294,68 @@ extension DataActor {
 
     @discardableResult
     public func applyRemoteAlbum(_ snapshot: AlbumSyncSnapshot) -> Bool {
-        let existing = try? database.pluck(albumsTable.filter(albumId == snapshot.id).select(albumCoverPhoto))
-        if let existing {
-            var setters: [Setter] = [
-                albumName <- snapshot.name,
-                albumParentId <- snapshot.parentAlbumID,
-                albumDateCreated <- snapshot.dateCreated,
-                syncDirty <- false,
-                syncCKSystemFields <- snapshot.systemFields,
-                syncLastModified <- snapshot.lastModified
-            ]
-            guard snapshot.includesCoverPhoto else {
-                _ = try? database.run(albumsTable.filter(albumId == snapshot.id).update(setters))
-                return false
-            }
-            setters.append(albumCoverPhoto <- snapshot.coverPhoto)
-            _ = try? database.run(albumsTable.filter(albumId == snapshot.id).update(setters))
-            return ((try? existing.get(albumCoverPhoto)) ?? nil) != snapshot.coverPhoto
-        } else {
-            _ = try? database.run(albumsTable.insert(or: .replace,
-                albumId <- snapshot.id,
-                albumName <- snapshot.name,
-                albumCoverPhoto <- snapshot.coverPhoto,
-                albumParentId <- snapshot.parentAlbumID,
-                albumDateCreated <- snapshot.dateCreated,
-                syncDirty <- false,
-                syncCKSystemFields <- snapshot.systemFields,
-                syncLastModified <- snapshot.lastModified
-            ))
+        let row = albumsTable.filter(albumId == snapshot.id)
+        if hasUnsentEdit(row) {
+            _ = try? database.run(row.update(syncCKSystemFields <- snapshot.systemFields))
+            return false
+        }
+        var setters: [Setter] = [
+            albumName <- snapshot.name,
+            albumParentId <- snapshot.parentAlbumID,
+            albumDateCreated <- snapshot.dateCreated,
+            syncDirty <- false,
+            syncCKSystemFields <- snapshot.systemFields,
+            syncLastModified <- snapshot.lastModified
+        ]
+        guard let existing = try? database.pluck(row.select(albumCoverPhoto)) else {
+            setters += [albumId <- snapshot.id, albumCoverPhoto <- snapshot.coverPhoto]
+            _ = try? database.run(albumsTable.insert(or: .replace, setters))
             return snapshot.coverPhoto != nil
         }
+        if snapshot.includesCoverPhoto {
+            setters.append(albumCoverPhoto <- snapshot.coverPhoto)
+        }
+        _ = try? database.run(row.update(setters))
+        return snapshot.includesCoverPhoto
+            && ((try? existing.get(albumCoverPhoto)) ?? nil) != snapshot.coverPhoto
     }
 
     public func applyRemotePic(_ snapshot: PicSyncSnapshot) {
-        let exists = ((try? database.scalar(picsTable.filter(picId == snapshot.id).count)) ?? 0) > 0
-        if exists {
-            _ = try? database.run(picsTable.filter(picId == snapshot.id).update(
-                picName <- snapshot.name,
-                picAlbumId <- snapshot.albumID,
-                picDateAdded <- snapshot.dateAdded,
-                picMediaType <- snapshot.mediaType,
-                picDuration <- snapshot.duration,
-                picThumbnailData <- snapshot.thumbnail,
-                picPinnedAt <- snapshot.pinnedAt,
-                picDateDeleted <- snapshot.dateDeleted,
-                syncDirty <- false,
-                syncCKSystemFields <- snapshot.systemFields,
-                syncLastModified <- snapshot.lastModified
-            ))
-        } else {
-            _ = try? database.run(picsTable.insert(or: .replace,
-                picId <- snapshot.id,
-                picName <- snapshot.name,
-                picAlbumId <- snapshot.albumID,
-                picDateAdded <- snapshot.dateAdded,
-                picThumbnailData <- snapshot.thumbnail,
-                picMediaType <- snapshot.mediaType,
-                picDuration <- snapshot.duration,
-                picPinnedAt <- snapshot.pinnedAt,
-                picDateDeleted <- snapshot.dateDeleted,
-                syncDirty <- false,
-                syncCKSystemFields <- snapshot.systemFields,
-                syncLastModified <- snapshot.lastModified
-            ))
+        let row = picsTable.filter(picId == snapshot.id)
+        if hasUnsentEdit(row) {
+            _ = try? database.run(row.update(syncCKSystemFields <- snapshot.systemFields))
+            return
         }
+        let setters: [Setter] = [
+            picName <- snapshot.name,
+            picAlbumId <- snapshot.albumID,
+            picDateAdded <- snapshot.dateAdded,
+            picMediaType <- snapshot.mediaType,
+            picDuration <- snapshot.duration,
+            picThumbnailData <- snapshot.thumbnail,
+            picPinnedAt <- snapshot.pinnedAt,
+            picDateDeleted <- snapshot.dateDeleted,
+            syncDirty <- false,
+            syncCKSystemFields <- snapshot.systemFields,
+            syncLastModified <- snapshot.lastModified
+        ]
+        if ((try? database.scalar(row.count)) ?? 0) > 0 {
+            _ = try? database.run(row.update(setters))
+        } else {
+            _ = try? database.run(picsTable.insert(or: .replace, [picId <- snapshot.id] + setters))
+        }
+    }
+
+    public func hasUnsentEdit(recordID: String, recordType: String) -> Bool {
+        switch recordType {
+        case SyncRecordType.album: hasUnsentEdit(albumsTable.filter(albumId == recordID))
+        case SyncRecordType.pic: hasUnsentEdit(picsTable.filter(picId == recordID))
+        default: false
+        }
+    }
+
+    private func hasUnsentEdit(_ row: Table) -> Bool {
+        ((try? database.scalar(row.filter(syncDirty == true && syncCKSystemFields != nil).count)) ?? 0) > 0
     }
 
     public func removeAlbumForRemoteDelete(id: String) {
@@ -380,11 +367,7 @@ extension DataActor {
         let selectQuery = picsTable.filter(picId == id).select(picFilePath)
         if let row = try? database.pluck(selectQuery),
            let path = try? row.get(picFilePath) {
-            if isImagePath(path) {
-                deleteImageFile(atRelativePath: path)
-            } else {
-                deleteVideoFile(atRelativePath: path)
-            }
+            deleteMediaFile(atRelativePath: path)
         }
         _ = try? database.run(picsTable.filter(picId == id).delete())
     }

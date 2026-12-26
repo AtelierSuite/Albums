@@ -14,12 +14,6 @@ struct OpenLibraryIntent: AppIntent {
         Summary("Open \(\.$library)", table: "Intents")
     }
 
-    init() {}
-
-    init(library: LibraryEntity) {
-        self.library = library
-    }
-
     @MainActor
     func perform() async throws -> some IntentResult {
         try AppLock.ensureUnlocked()

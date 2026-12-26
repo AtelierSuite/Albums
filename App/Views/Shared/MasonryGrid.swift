@@ -1,8 +1,5 @@
 import Engine
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#endif
 
 struct MasonryItem: Identifiable {
     let id: String
