@@ -82,7 +82,7 @@ struct AlbumView: View {
         contentWithObservers
             .overlay(alignment: .top) {
                 ToastOverlayView(priority: 0) {
-                    navigation.signalDataChanged()
+                    navigation.signalContentChanged()
                 }
             }
             .navigationTitle(navigationTitleText)
