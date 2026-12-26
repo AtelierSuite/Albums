@@ -8,7 +8,6 @@ struct PhotosAlbumsSection: View {
     var style: AlbumViewStyle
     var columnCount: Int = 4
     var onColumnCountChange: ((Int) -> Void)?
-    var enablesContextMenu: Bool = true
     var onRename: ((PHAssetCollection) -> Void)?
     var onDelete: ((PHAssetCollection) -> Void)?
     var onMoveToFolder: ((PHAssetCollection) -> Void)?
@@ -127,31 +126,29 @@ struct PhotosAlbumsSection: View {
 
     @ViewBuilder
     private func contextMenu(for item: PHCollectionItem) -> some View {
-        if enablesContextMenu {
-            switch item {
-            case .album(let collection):
-                if let onMoveToFolder {
-                    Button(String(localized: "Photos.MoveToFolder", table: "Photos"), systemImage: "folder") {
-                        onMoveToFolder(collection)
-                    }
+        switch item {
+        case .album(let collection):
+            if let onMoveToFolder {
+                Button(String(localized: "Photos.MoveToFolder", table: "Photos"), systemImage: "folder") {
+                    onMoveToFolder(collection)
                 }
-                if let onRename {
-                    Divider()
-                    Button("Shared.Rename", systemImage: "pencil") {
-                        onRename(collection)
-                    }
+            }
+            if let onRename {
+                Divider()
+                Button("Shared.Rename", systemImage: "pencil") {
+                    onRename(collection)
                 }
-                if let onDelete {
-                    Divider()
-                    Button("Shared.Delete", systemImage: "trash", role: .destructive) {
-                        onDelete(collection)
-                    }
+            }
+            if let onDelete {
+                Divider()
+                Button("Shared.Delete", systemImage: "trash", role: .destructive) {
+                    onDelete(collection)
                 }
-            case .folder(let folder):
-                if let onDeleteFolder {
-                    Button("Shared.Delete", systemImage: "trash", role: .destructive) {
-                        onDeleteFolder(folder)
-                    }
+            }
+        case .folder(let folder):
+            if let onDeleteFolder {
+                Button("Shared.Delete", systemImage: "trash", role: .destructive) {
+                    onDeleteFolder(folder)
                 }
             }
         }
@@ -167,12 +164,12 @@ struct PhotosAlbumsSection: View {
         switch item {
         case .album(let collection):
             NavigationLink(value: ViewPath.photosAlbum(
-                album: PHAssetCollectionWrapper(collection: collection))) {
+                album: PHObjectWrapper(object: collection))) {
                 label()
             }
         case .folder(let folder):
             NavigationLink(value: ViewPath.photosFolder(
-                folder: PHCollectionListWrapper(collectionList: folder))) {
+                folder: PHObjectWrapper(object: folder))) {
                 label()
             }
         }

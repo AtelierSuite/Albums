@@ -16,30 +16,27 @@ class PhotosManager {
     // MARK: - Fetch Top-Level Collections
 
     func fetchTopLevelCollections() -> [PHCollectionItem] {
-        var collected: [PHCollectionItem] = []
-        let result = PHCollectionList.fetchTopLevelUserCollections(with: nil)
-        result.enumerateObjects { collection, _, _ in
-            if let album = collection as? PHAssetCollection {
-                collected.append(.album(album))
-            } else if let folder = collection as? PHCollectionList {
-                collected.append(.folder(folder))
-            }
-        }
-        return collected.sorted {
-            $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
-        }
+        Self.collections(in: nil)
     }
 
     // MARK: - Fetch Collections in Folder
 
     func fetchCollections(in folder: PHCollectionList) -> [PHCollectionItem] {
+        Self.collections(in: folder)
+    }
+
+    static func collections(in folder: PHCollectionList?) -> [PHCollectionItem] {
+        let result = if let folder {
+            PHCollection.fetchCollections(in: folder, options: nil)
+        } else {
+            PHCollectionList.fetchTopLevelUserCollections(with: nil)
+        }
         var collected: [PHCollectionItem] = []
-        let result = PHCollection.fetchCollections(in: folder, options: nil)
         result.enumerateObjects { collection, _, _ in
             if let album = collection as? PHAssetCollection {
                 collected.append(.album(album))
-            } else if let subfolder = collection as? PHCollectionList {
-                collected.append(.folder(subfolder))
+            } else if let folder = collection as? PHCollectionList {
+                collected.append(.folder(folder))
             }
         }
         return collected.sorted {
@@ -58,23 +55,6 @@ class PhotosManager {
         )
         fetchOptions.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: ascending)]
         return PHAsset.fetchAssets(in: collection, options: fetchOptions)
-    }
-
-    func mediaCount(in collection: PHAssetCollection) -> Int {
-        let fetchOptions = PHFetchOptions()
-        fetchOptions.predicate = NSPredicate(
-            format: "mediaType = %d OR mediaType = %d",
-            PHAssetMediaType.image.rawValue,
-            PHAssetMediaType.video.rawValue
-        )
-        return PHAsset.fetchAssets(in: collection, options: fetchOptions).count
-    }
-
-    func firstAsset(in collection: PHAssetCollection) -> PHAsset? {
-        let fetchOptions = PHFetchOptions()
-        fetchOptions.fetchLimit = 1
-        fetchOptions.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        return PHAsset.fetchAssets(in: collection, options: fetchOptions).firstObject
     }
 
     // MARK: - Fetch Assets Not in Any Album
@@ -121,10 +101,6 @@ class PhotosManager {
 
     // MARK: - Nested Albums (Experimental)
 
-    /// In nested albums mode, within a folder:
-    /// - If an album named "▶︎ <FolderName>" exists, its photos become the folder's own pics
-    /// - The remaining albums become nested sub-albums
-    /// Returns (ownPicsAlbum, childAlbums, childFolders)
     func resolveNestedAlbums(
         in folder: PHCollectionList
     ) -> ResolvedNestedAlbums {
@@ -194,21 +170,6 @@ class PhotosManager {
         }
     }
 
-    nonisolated func createFolder(named title: String) async throws -> PHCollectionList {
-        var placeholder: PHObjectPlaceholder?
-        try await PHPhotoLibrary.shared().performChanges {
-            let request = PHCollectionListChangeRequest.creationRequestForCollectionList(withTitle: title)
-            placeholder = request.placeholderForCreatedCollectionList
-        }
-        guard let localIdentifier = placeholder?.localIdentifier,
-              let folder = PHCollectionList.fetchCollectionLists(
-                  withLocalIdentifiers: [localIdentifier], options: nil
-              ).firstObject else {
-            throw PhotosManagerError.folderCreationFailed
-        }
-        return folder
-    }
-
     nonisolated func deleteFolder(_ folder: PHCollectionList) async throws {
         try await PHPhotoLibrary.shared().performChanges {
             PHCollectionListChangeRequest.deleteCollectionLists([folder] as NSFastEnumeration)
@@ -238,12 +199,10 @@ class PhotosManager {
 
 enum PhotosManagerError: LocalizedError {
     case albumCreationFailed
-    case folderCreationFailed
 
     var errorDescription: String? {
         switch self {
         case .albumCreationFailed: return String(localized: "Photos.Error.AlbumCreationFailed", table: "Photos")
-        case .folderCreationFailed: return String(localized: "Photos.Error.FolderCreationFailed", table: "Photos")
         }
     }
 }

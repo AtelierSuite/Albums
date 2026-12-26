@@ -7,7 +7,6 @@ struct CollectionView: View {
     @EnvironmentObject var navigation: NavigationManager
     @EnvironmentObject var libraryManager: LibraryManager
     @Environment(ViewerManager.self) var viewer
-    @Environment(PhotosViewerManager.self) var photosViewer
     @State var hasRestoredPath: Bool = false
 
     @AppStorage("PhotosModeEnabled",
@@ -82,34 +81,22 @@ struct CollectionView: View {
                       AlbumView(currentAlbum: album)
                   case .picViewer(let namespace):
                       if let displayedPic = viewer.displayedPic {
-                          if #available(iOS 18, *) {
-                              PicViewer(pic: displayedPic)
-                              .navigationTransition(.zoom(sourceID: viewer.displayedPicID,
-                                                          in: namespace))
-                          } else {
-                              PicViewer(pic: displayedPic)
-                          }
+                          PicViewer(pic: displayedPic)
+                          .navigationTransition(.zoom(sourceID: viewer.displayedPicID,
+                                                      in: namespace))
                       }
                   case .photosFolder(let wrapper):
-                      PhotosFolderView(folder: wrapper.collectionList)
+                      PhotosFolderView(folder: wrapper.object)
                   case .photosAlbum(let wrapper):
-                      PhotosAlbumContentView(collection: wrapper.collection)
+                      PhotosAlbumContentView(collection: wrapper.object)
                   case .photosAssetViewer(let wrapper, let namespace):
-                      if #available(iOS 18, *) {
-                          PhotosAssetViewer(asset: wrapper.asset)
-                              .navigationTransition(.zoom(
-                                  sourceID: wrapper.asset.localIdentifier,
-                                  in: namespace))
-                      } else {
-                          PhotosAssetViewer(asset: wrapper.asset)
-                      }
+                      PhotosAssetViewer(asset: wrapper.object)
+                          .navigationTransition(.zoom(
+                              sourceID: wrapper.object.localIdentifier,
+                              in: namespace))
                   case .picViewerRestore:
                       if let displayedPic = viewer.displayedPic {
                           PicViewer(pic: displayedPic)
-                      }
-                  case .photosAssetViewerRestore:
-                      if let displayedAsset = photosViewer.displayedAsset {
-                          PhotosAssetViewer(asset: displayedAsset)
                       }
                   default: Color.clear
                   }

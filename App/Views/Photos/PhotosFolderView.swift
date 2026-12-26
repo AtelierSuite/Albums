@@ -15,7 +15,6 @@ struct PhotosFolderView: View {
 
     @State var items: [PHCollectionItem] = []
     @State var ownPicsFetchResult: PHFetchResult<PHAsset>?
-    @State var hasFetched: Bool = false
     @State var searchText: String = ""
 
     @State var searchResults: [PHCollectionItem]?
@@ -28,7 +27,6 @@ struct PhotosFolderView: View {
     }
 
     @State var albumToRename: PHAssetCollection?
-    @State var renameText: String = ""
     @State var albumToDelete: PHAssetCollection?
     @State var folderToDelete: PHCollectionList?
     @State var albumToMove: PHAssetCollection?
@@ -70,13 +68,9 @@ struct PhotosFolderView: View {
         }
         .navigationTitle(folder.localizedTitle ?? String(localized: "Import.Albums.Untitled", table: "Import"))
         .searchable(text: $searchText, prompt: Text("Albums.Search.Prompt", tableName: "Albums"))
-        .onChange(of: searchText) { _, newValue in
+        .onChange(of: searchText) { _, _ in
             withAnimation(.smooth.speed(2.0)) {
-                if newValue.isEmpty {
-                    searchResults = nil
-                } else {
-                    searchResults = photosManager.searchAlbums(matching: newValue).sortedAlbums(by: albumSort)
-                }
+                refreshSearchResults()
             }
         }
         .onChange(of: picSort) { _, _ in
@@ -104,9 +98,7 @@ struct PhotosFolderView: View {
         }
         .onAppear {
             fetchContent()
-            if hasFetched {
-                coverRefreshID += 1
-            }
+            coverRefreshID += 1
         }
         .alert("ViewTitle.Albums.Create", isPresented: $isAddingAlbum) {
             photosNewAlbumInFolderAlert
@@ -116,7 +108,7 @@ struct PhotosFolderView: View {
             set: { if !$0 { albumToRename = nil } }
         )) {
             if let collection = albumToRename {
-                photosRenameAlbumSheet(collection)
+                RenamePhotosAlbumSheet(collection: collection, onRenamed: fetchContent)
             }
         }
         .sheet(isPresented: Binding(
@@ -124,7 +116,7 @@ struct PhotosFolderView: View {
             set: { if !$0 { albumToMove = nil } }
         )) {
             if let collection = albumToMove {
-                photosMoveFolderSheet(collection)
+                MovePhotosAlbumSheet(collection: collection, onMoved: fetchContent)
             }
         }
         .confirmationDialog("Shared.DeleteConfirmation.Album",

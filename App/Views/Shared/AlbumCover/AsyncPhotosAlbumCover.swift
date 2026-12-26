@@ -4,7 +4,6 @@ import SwiftUI
 
 extension AlbumCover {
 
-    /// Album cover (Photos library album)
     struct AsyncPhotosAlbumCover: View {
 
         var collection: PHAssetCollection
@@ -53,6 +52,9 @@ extension AlbumCover {
             if estimated == NSNotFound {
                 picCount = result.count
             }
+            if result.count < 1 { primaryImage = nil }
+            if result.count < 2 { secondaryImage = nil }
+            if result.count < 3 { tertiaryImage = nil }
 
             let manager = PHCachingImageManager.default()
             let options = PHImageRequestOptions()

@@ -10,6 +10,7 @@ struct PhotosFolderPickerView: View {
 
     @State private var folders: [PHCollectionList] = []
     @State private var hasFetched: Bool = false
+    @State private var hasFailed: Bool = false
 
     var body: some View {
         Form {
@@ -23,11 +24,10 @@ struct PhotosFolderPickerView: View {
                             Task {
                                 do {
                                     try await photosManager.moveAlbum(album, into: folder)
-                                    await MainActor.run {
-                                        onMoved()
-                                    }
+                                    onMoved()
                                 } catch {
                                     debugPrint(error.localizedDescription)
+                                    hasFailed = true
                                 }
                             }
                         } label: {
@@ -44,6 +44,7 @@ struct PhotosFolderPickerView: View {
             }
         }
         .formStyle(.grouped)
+        .photosChangeFailedAlert(isPresented: $hasFailed)
         .onAppear {
             if !hasFetched {
                 fetchFolders()
@@ -52,15 +53,8 @@ struct PhotosFolderPickerView: View {
     }
 
     private func fetchFolders() {
-        var collected: [PHCollectionList] = []
-        let result = PHCollectionList.fetchTopLevelUserCollections(with: nil)
-        result.enumerateObjects { collection, _, _ in
-            if let folder = collection as? PHCollectionList {
-                collected.append(folder)
-            }
-        }
-        folders = collected.sorted {
-            ($0.localizedTitle ?? "").localizedCaseInsensitiveCompare($1.localizedTitle ?? "") == .orderedAscending
+        folders = photosManager.fetchTopLevelCollections().compactMap { item in
+            if case .folder(let folder) = item { folder } else { nil }
         }
         hasFetched = true
     }
