@@ -31,7 +31,6 @@ struct PhotosAssetViewer: View {
     @State var photoContainerSize: CGSize = .zero
     @State var viewport: CGRect = .zero
     @State var videoPlayer: AVPlayer?
-    @State var videoExportURL: URL?
 
     var isLandscape: Bool {
         verticalSizeClass == .compact
@@ -91,7 +90,7 @@ struct PhotosAssetViewer: View {
         }
         .overlay(alignment: .top) {
             ToastOverlayView(priority: 1) {
-                navigation.signalDataChanged()
+                navigation.signalContentChanged()
             }
         }
         .navigationTitle(displayName)
@@ -159,10 +158,8 @@ struct PhotosAssetViewer: View {
             photosViewer.loadIfNeeded(currentAsset)
             videoPlayer?.pause()
             videoPlayer = nil
-            videoExportURL = nil
             if currentAsset.mediaType == .video {
                 loadVideoPlayer()
-                await exportVideoForSharing()
             }
         }
     }

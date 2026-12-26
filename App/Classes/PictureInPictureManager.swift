@@ -8,8 +8,6 @@ import SwiftUI
 class PictureInPictureManager: NSObject {
 
     var isActive: Bool = false
-    /// Set synchronously when `start()` is called so parent views can dismiss the viewer.
-    var isPreparing: Bool = false
 
     @ObservationIgnored var onRestore: (@MainActor () -> Void)?
     @ObservationIgnored private var pipController: AVPictureInPictureController?
@@ -34,7 +32,6 @@ class PictureInPictureManager: NSObject {
         playerLayer.videoGravity = .resizeAspect
     }
 
-    /// Called by the layer view once the player layer is attached to the window.
     func layerDidMoveToWindow() {
         guard pipController == nil, player != nil else { return }
         pipController = AVPictureInPictureController(playerLayer: playerLayer)
@@ -51,7 +48,6 @@ class PictureInPictureManager: NSObject {
         guard pipController != nil, player != nil, !isActive else { return }
 
         onRestore = restore
-        isPreparing = true
 
         #if os(iOS)
         do {
@@ -65,7 +61,6 @@ class PictureInPictureManager: NSObject {
 
         Task.detached(priority: .userInitiated) {
             guard let videoURL = Self.createVideo(from: image) else {
-                await MainActor.run { self.isPreparing = false }
                 return
             }
             await MainActor.run {
@@ -107,7 +102,6 @@ class PictureInPictureManager: NSObject {
 
     private func didStop() {
         isActive = false
-        isPreparing = false
         onRestore = nil
         pipPossibleObservation = nil
         player?.pause()
@@ -170,7 +164,6 @@ class PictureInPictureManager: NSObject {
             return nil
         }
 
-        // Write two identical frames to produce a 1-hour video.
         let oneHour = CMTime(value: 3600, timescale: 1)
         adaptor.append(pixelBuffer, withPresentationTime: .zero)
         adaptor.append(pixelBuffer, withPresentationTime: oneHour)
@@ -238,7 +231,6 @@ extension PictureInPictureManager: AVPictureInPictureControllerDelegate {
         _ pictureInPictureController: AVPictureInPictureController
     ) {
         Task { @MainActor in
-            isPreparing = false
             isActive = true
         }
     }
@@ -249,7 +241,6 @@ extension PictureInPictureManager: AVPictureInPictureControllerDelegate {
     ) {
         debugPrint("PiP: Failed to start: \(error)")
         Task { @MainActor in
-            isPreparing = false
             didStop()
         }
     }

@@ -14,8 +14,6 @@ extension AlbumView {
         picSortType = PicSortType(rawValue: prefs.picSort) ?? .dateAddedDescending
         columnCount = prefs.picColumnCount
         hideSectionHeaders = prefs.hideSectionHeaders
-        albumSortState = albumSort
-        albumStyleState = albumStyle
     }
 
     func savePreference() {

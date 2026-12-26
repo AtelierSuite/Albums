@@ -9,7 +9,7 @@ extension PicViewer {
         if isLandscape {
             HStack(spacing: 0.0) {
                 if viewer.allPics.count > 1 {
-                    PicCarouselStripVertical()
+                    PicCarouselStrip(axis: .vertical)
                         .padding(.vertical, fitToScreen ? 0.0 : -8.0)
                         .hiddenWhileZoomed(magnification > 1.0, toward: .leading)
                 }
@@ -216,6 +216,7 @@ extension PicViewer {
         viewer.discardOrientationEdits(forPicIDs: [pic.id])
         Task {
             await DataActor.shared.moveToRecentlyDeleted(picIDs: [pic.id])
+            navigation.signalContentChanged()
             if let albumID = pic.containingAlbumID {
                 AlbumCoverCache.shared.removeImages(forAlbumID: albumID)
             }
@@ -232,7 +233,7 @@ extension PicViewer {
             await DataActor.shared.setPinned(isPinning, forPicsWithIDs: [pic.id])
             pic.pinnedAt = isPinning ? .now : nil
             isDisplayedPicPinned = isPinning
-            navigation.signalDataChanged()
+            navigation.signalContentChanged()
         }
     }
 

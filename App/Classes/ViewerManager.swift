@@ -54,7 +54,6 @@ class ViewerManager {
     @ObservationIgnored private var prefetchTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private let downloadMonitor = CloudDownloadMonitor()
 
-    /// Maximum number of full-resolution images to keep cached around the current index.
     private let cacheWindow = 5
 
     func clearDisplay() {
@@ -123,35 +122,8 @@ class ViewerManager {
     func setDisplay(_ pic: Pic, completion: @escaping @MainActor @Sendable () -> Void) {
         Self.incrementPicOpenCount()
 
-        // Show thumbnail immediately to open viewer without delay
-        let thumbnail: PlatformImage? = ThumbnailCache.shared.image(forKey: pic.id)
-            ?? pic.thumbnailData.flatMap { PlatformImage(data: $0) }
-
-        displayedThumbnail = thumbnail
-        displayedPic = pic
-        displayedPicID = pic.id
-        isFullImageLoaded = false
-
-        videoPlayer?.pause()
-        videoPlayer = nil
-        displayedVideoURL = nil
-
-        if pic.isVideo {
-            loadVideo(for: pic)
-            isFullImageLoaded = true
-        } else if let cachedImage = imageCache[pic.id] {
-            displayedImage = cachedImage
-            isFullImageLoaded = true
-        } else {
-            displayedImage = nil
-        }
-
-        // Navigate immediately — viewer opens with thumbnail
+        show(pic)
         completion()
-
-        if !pic.isVideo && !isFullImageLoaded {
-            loadFullImage(for: pic.id)
-        }
     }
 
     func setDisplay(_ pic: Pic, in pics: [Pic], origin: ViewerOrigin = .elsewhere,
@@ -167,8 +139,10 @@ class ViewerManager {
     func navigateTo(index: Int) {
         guard index >= 0, index < allPics.count else { return }
         currentIndex = index
-        let pic = allPics[index]
+        show(allPics[index])
+    }
 
+    private func show(_ pic: Pic) {
         let thumbnail: PlatformImage? = ThumbnailCache.shared.image(forKey: pic.id)
             ?? pic.thumbnailData.flatMap { PlatformImage(data: $0) }
 

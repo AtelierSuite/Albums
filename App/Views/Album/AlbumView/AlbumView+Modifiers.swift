@@ -30,10 +30,8 @@ struct AlbumViewSheets: ViewModifier {
                                                  toAlbumWithID: currentAlbum.id)
                             AlbumCoverCache.shared.removeImages(forAlbumID: currentAlbum.id)
                         }
-                        await MainActor.run {
-                            newAlbumName = ""
-                            onAlbumDismiss()
-                        }
+                        newAlbumName = ""
+                        onAlbumDismiss()
                     }
                 }
                 Button("Shared.Cancel", role: .cancel) {
@@ -52,11 +50,9 @@ struct AlbumViewSheets: ViewModifier {
                     guard !name.isEmpty, let album = albumToRename else { return }
                     Task {
                         await DataActor.shared.renameAlbum(withID: album.id, to: name)
-                        await MainActor.run {
-                            renameAlbumText = ""
-                            albumToRename = nil
-                            onAlbumDismiss()
-                        }
+                        renameAlbumText = ""
+                        albumToRename = nil
+                        onAlbumDismiss()
                     }
                 }
                 Button("Shared.Cancel", role: .cancel) {

@@ -8,16 +8,11 @@ extension PhotosAssetViewer {
     @ViewBuilder
     var shareButton: some View {
         if currentAsset.mediaType == .video {
-            if let videoExportURL {
-                ShareLink(
-                    "Shared.Share",
-                    item: videoExportURL,
-                    preview: SharePreview(displayName)
-                )
-            } else {
-                Button("Shared.Share", systemImage: "square.and.arrow.up") { }
-                    .disabled(true)
-            }
+            ShareLink(
+                "Shared.Share",
+                item: PHAssetVideoShareable(localIdentifier: currentAsset.localIdentifier),
+                preview: SharePreview(displayName)
+            )
         } else {
             ShareLink(
                 "Shared.Share",
@@ -50,7 +45,7 @@ extension PhotosAssetViewer {
         if isLandscape {
             HStack(spacing: 0.0) {
                 if photosViewer.allAssets.count > 1 {
-                    PhotosAssetCarouselStripVertical()
+                    PhotosAssetCarouselStrip(axis: .vertical)
                         .padding(.vertical, fitToScreen ? 0.0 : -8.0)
                         .hiddenWhileZoomed(magnification > 1.0, toward: .leading)
                 }
@@ -257,44 +252,28 @@ extension PhotosAssetViewer {
     }
 
     func loadVideoPlayer() {
+        let assetID = currentAsset.localIdentifier
         let options = PHVideoRequestOptions()
         options.isNetworkAccessAllowed = true
         options.deliveryMode = .automatic
 
+        if photosViewer.failedDownloadAssetID == assetID {
+            photosViewer.failedDownloadAssetID = nil
+        }
         PHImageManager.default().requestPlayerItem(
             forVideo: currentAsset, options: options
-        ) { playerItem, _ in
-            if let playerItem {
-                DispatchQueue.main.async {
+        ) { playerItem, info in
+            let isCancelled = (info?[PHImageCancelledKey] as? Bool) ?? false
+            DispatchQueue.main.async {
+                guard currentAsset.localIdentifier == assetID else { return }
+                if let playerItem {
                     self.videoPlayer = AVPlayer(playerItem: playerItem)
+                } else if !isCancelled {
+                    withAnimation(.smooth.speed(2.0)) {
+                        photosViewer.failedDownloadAssetID = assetID
+                    }
                 }
             }
         }
-    }
-
-    func exportVideoForSharing() async {
-        let options = PHVideoRequestOptions()
-        options.isNetworkAccessAllowed = true
-        options.deliveryMode = .highQualityFormat
-
-        let exportSession: AVAssetExportSession? = await withCheckedContinuation { continuation in
-            PHImageManager.default().requestExportSession(
-                forVideo: currentAsset,
-                options: options,
-                exportPreset: AVAssetExportPresetPassthrough
-            ) { session, _ in
-                nonisolated(unsafe) let result = session
-                continuation.resume(returning: result)
-            }
-        }
-
-        guard let exportSession else { return }
-
-        let tempURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString)
-            .appendingPathExtension("mov")
-
-        guard (try? await exportSession.export(to: tempURL, as: .mov)) != nil else { return }
-        self.videoExportURL = tempURL
     }
 }

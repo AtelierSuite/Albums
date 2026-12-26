@@ -15,7 +15,6 @@ struct PicsView: View {
     @State var pics: [Pic] = []
     @State var picToRename: Pic?
     @State private var movePayload: LibraryMovePayload?
-    @State var viewerManager = ViewerManager()
 
     var body: some View {
         ZStack {
@@ -49,8 +48,7 @@ struct PicsView: View {
                             pics: [pic],
                             containingAlbum: pic.containingAlbumID.flatMap {
                                 AlbumHierarchyCache.shared.album(for: $0)
-                            },
-                            totalAlbumCount: 0
+                            }
                         ) {
                             refreshPics()
                         } onOtherLibraries: {
@@ -76,7 +74,7 @@ struct PicsView: View {
             .onAppActivation {
                 refreshPics()
             }
-            .onChange(of: navigation.dataVersion) { _, _ in
+            .onChange(of: [navigation.dataVersion, navigation.contentVersion]) { _, _ in
                 refreshPics()
             }
             .sheet(item: $picToRename) {

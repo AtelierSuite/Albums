@@ -4,19 +4,26 @@ import TipKit
 
 extension AlbumView {
 
+#if os(macOS)
+    private var selectionPlacement: ToolbarItemPlacement { .topBarTrailing }
+    private var selectionSpacing: SpacerSizing { .fixed }
+#else
+    private var selectionPlacement: ToolbarItemPlacement { .bottomBar }
+    private var selectionSpacing: SpacerSizing { .flexible }
+#endif
+
     @ToolbarContentBuilder
     var toolbarContent: some ToolbarContent {
         if isSelectingPics {
-#if os(macOS)
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: selectionPlacement) {
                 Button {
                     startOrStopSelectingPics()
                 } label: {
                     Image(systemName: "xmark")
                 }
             }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarSpacer(selectionSpacing, placement: selectionPlacement)
+            ToolbarItemGroup(placement: selectionPlacement) {
                 selectedPicsShareMenu
                 selectedPicsActionsMenu
                 Text("Shared.Selected.\(selectedPics.count)")
@@ -29,8 +36,8 @@ extension AlbumView {
                 .disabled(selectedPics.isEmpty)
                 .tint(.red)
             }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarSpacer(selectionSpacing, placement: selectionPlacement)
+            ToolbarItemGroup(placement: selectionPlacement) {
                 Button {
                     selectOrDeselectAllPics()
                 } label: {
@@ -41,41 +48,6 @@ extension AlbumView {
                     }
                 }
             }
-#else
-            ToolbarItemGroup(placement: .bottomBar) {
-                Button {
-                    startOrStopSelectingPics()
-                } label: {
-                    Image(systemName: "xmark")
-                }
-            }
-            ToolbarSpacer(.flexible, placement: .bottomBar)
-            ToolbarItemGroup(placement: .bottomBar) {
-                selectedPicsShareMenu
-                selectedPicsActionsMenu
-                Text("Shared.Selected.\(selectedPics.count)")
-                    .foregroundStyle(.secondary)
-                    .font(.caption)
-                    .fixedSize()
-                Button("Shared.Delete", systemImage: "trash", role: .destructive) {
-                    deletePics()
-                }
-                .disabled(selectedPics.isEmpty)
-                .tint(.red)
-            }
-            ToolbarSpacer(.flexible, placement: .bottomBar)
-            ToolbarItemGroup(placement: .bottomBar) {
-                Button {
-                    selectOrDeselectAllPics()
-                } label: {
-                    if pics.count == selectedPics.count {
-                        Label("Shared.DeselectAll", image: "checkmark.circle.slash")
-                    } else {
-                        Label("Shared.SelectAll", systemImage: "checkmark.circle")
-                    }
-                }
-            }
-#endif
         } else {
             if UIDevice.current.userInterfaceIdiom != .phone {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -155,8 +127,7 @@ extension AlbumView {
     var selectedPicsActionsMenu: some View {
         Menu("Shared.More", systemImage: "ellipsis") {
             PicMoveMenu(title: "Shared.Move", systemImage: "tray.full",
-                        pics: selectedPics, containingAlbum: currentAlbum,
-                        totalAlbumCount: totalAlbumCount) {
+                        pics: selectedPics, containingAlbum: currentAlbum) {
                 refreshDataAfterPicMoved()
             } onOtherLibraries: {
                 movePayload = .pics(selectedPics)
@@ -181,8 +152,8 @@ extension AlbumView {
                 isIntelligentSortPresented = true
             }
             Section(String(localized: "Albums.Albums", table: "Albums")) {
-                AlbumViewStylePicker(selection: $albumStyleState)
-                AlbumSortPicker(selection: $albumSortState)
+                AlbumViewStylePicker(selection: $albumStyle)
+                AlbumSortPicker(selection: $albumSort)
             }
             Section(String(localized: "Albums.Pics", table: "Albums")) {
                 PicViewStylePicker(selection: $picViewStyle)

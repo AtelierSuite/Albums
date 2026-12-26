@@ -7,7 +7,6 @@ import UniformTypeIdentifiers
 
 struct AlbumView: View {
 
-    @Environment(\.colorScheme) var colorScheme
     @EnvironmentObject var navigation: NavigationManager
     @EnvironmentObject var libraryManager: LibraryManager
     @Environment(ViewerManager.self) var viewer
@@ -27,9 +26,7 @@ struct AlbumView: View {
     @State var albumToRename: Album?
     @State var renameAlbumText: String = ""
     @State var albumSort: SortType = .nameAscending
-    @State var albumSortState: SortType = .nameAscending
     @State var albumStyle: AlbumViewStyle = .mosaicGrid
-    @State var albumStyleState: AlbumViewStyle = .mosaicGrid
 
     @State var pics: [Pic] = []
     @State var picCount: Int = 0
@@ -53,7 +50,6 @@ struct AlbumView: View {
     @State var albumColumnCount: Int = 4
     @State var hideSectionHeaders: Bool = false
 
-    @State var totalAlbumCount: Int = 0
     @State var recentlyDeletedCount: Int = 0
     @State var backgroundImage: PlatformImage?
     @State var lastRefreshTime: Date = .distantPast
@@ -110,8 +106,8 @@ struct AlbumView: View {
 
     var viewOptions: AlbumViewOptions {
         AlbumViewOptions(
-            albumStyle: $albumStyleState,
-            albumSort: $albumSortState,
+            albumStyle: $albumStyle,
+            albumSort: $albumSort,
             picSort: $picSortType,
             picStyle: $picViewStyle,
             hideSectionHeaders: $hideSectionHeaders
@@ -164,7 +160,7 @@ struct AlbumView: View {
                 isFileImporterPresented: $isFileImporterPresented,
                 onPhotosSelected: { importSelectedPhotos($0) },
                 onVideosSelected: { importSelectedVideos($0) },
-                onFilesImported: { importLoadedFiles($0) }
+                onFilesImported: { importFiles($0) }
             ))
             .sheet(isPresented: $isDuplicateCheckerPresented) {
                 Group {
@@ -249,8 +245,6 @@ struct AlbumView: View {
         contentWithSheets
             .task {
                 await loadPreferences()
-                albumStyleState = albumStyle
-                albumSortState = albumSort
                 await refreshData()
                 hasCompletedInitialLoad = true
             }
@@ -268,13 +262,9 @@ struct AlbumView: View {
             .task(id: currentAlbum.map { "\($0.id)-\($0.hasCoverPhoto)-\($0.coverPhoto != nil)" }) {
                 await updateBackgroundImage()
             }
-            .onChange(of: albumStyleState) { _, newValue in
-                albumStyle = newValue
+            .onChange(of: albumStyle) { _, _ in
                 guard hasCompletedInitialLoad else { return }
                 savePreference()
-            }
-            .onChange(of: albumSortState) { _, newValue in
-                albumSort = newValue
             }
             .onChange(of: albumSort) { _, _ in
                 guard hasCompletedInitialLoad else { return }
@@ -316,7 +306,12 @@ struct AlbumView: View {
                     await reloadPreferencesAndRefreshData()
                 }
             }
-            .task(id: [searchText, String(navigation.dataVersion)]) {
+            .onChange(of: navigation.contentVersion) { _, _ in
+                Task {
+                    await refreshData()
+                }
+            }
+            .task(id: [searchText, String(navigation.dataVersion), String(navigation.contentVersion)]) {
                 await searchLibrary(matching: searchText)
             }
     }
