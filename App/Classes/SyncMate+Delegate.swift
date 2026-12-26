@@ -5,18 +5,20 @@ import Foundation
 extension SyncMate: CKSyncEngineDelegate {
 
     func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
+        guard engine === syncEngine else { return }
         switch event {
+        case .accountChange(let change):
+            await handleAccountChange(change)
         case .stateUpdate(let update):
             saveState(update.stateSerialization)
         case .fetchedRecordZoneChanges(let changes):
+            guard await isAccountAvailable(), engine === syncEngine else { return }
             await debugLog("↓ \(changes.modifications.count) mod \(changes.deletions.count) del")
             await applyFetchedRecordZoneChanges(changes)
         case .sentRecordZoneChanges(let changes):
+            guard await isAccountAvailable(), engine === syncEngine else { return }
             await debugLog("↑ \(changes.savedRecords.count) sent \(changes.failedRecordSaves.count) fail")
             await handleSentRecordZoneChanges(changes, syncEngine: syncEngine)
-        case .accountChange(let change):
-            await debugLog("account change")
-            handleAccountChange(change)
         default:
             break
         }
@@ -26,6 +28,7 @@ extension SyncMate: CKSyncEngineDelegate {
         _ context: CKSyncEngine.SendChangesContext,
         syncEngine: CKSyncEngine
     ) async -> CKSyncEngine.RecordZoneChangeBatch? {
+        guard engine === syncEngine, await isAccountAvailable(), engine === syncEngine else { return nil }
         let scope = context.options.scope
         let pending = syncEngine.state.pendingRecordZoneChanges.filter { scope.contains($0) }
         guard !pending.isEmpty else { return nil }
@@ -40,6 +43,7 @@ extension SyncMate: CKSyncEngineDelegate {
                 }
             }
         }
+        guard engine === syncEngine else { return nil }
         let builtRecords = records
         return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: pending) { recordID in
             builtRecords[recordID]
@@ -303,10 +307,12 @@ extension SyncMate: CKSyncEngineDelegate {
         }
     }
 
-    private func handleAccountChange(_ change: CKSyncEngine.Event.AccountChange) {
+    private func handleAccountChange(_ change: CKSyncEngine.Event.AccountChange) async {
         switch change.changeType {
         case .signOut, .switchAccounts:
+            stop()
             clearState()
+            await OriginalsManager.shared.setVerifiedIdentity(nil)
         default:
             break
         }

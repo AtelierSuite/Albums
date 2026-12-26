@@ -74,7 +74,7 @@ extension OriginalsManager {
                 uploaded = await waitForUpload(cloudURL)
                 consecutiveTimeouts = uploaded ? 0 : consecutiveTimeouts + 1
             }
-            guard uploaded else { continue }
+            guard uploaded, hasVerifiedIdentity else { continue }
             await dataActor.evictLocalOriginal(picID: id)
             reclaimed += 1
         }

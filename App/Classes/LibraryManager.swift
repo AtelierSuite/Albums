@@ -59,6 +59,7 @@ class LibraryManager: ObservableObject {
 
     func reconcileWithICloud() async {
         guard let remoteZoneNames = await SyncMate.shared.remoteZoneNames() else { return }
+        let syncedIDs = await LibrariesActor.shared.confirmedSyncedLibraryIDs()
 
         if remoteZoneNames.contains(SyncMate.zoneName(for: PicLibrary.defaultID)),
            await !LibrariesActor.shared.hasLibraryTombstone(id: PicLibrary.defaultID) {
@@ -76,9 +77,8 @@ class LibraryManager: ObservableObject {
             await LibrariesActor.shared.insertRemoteLibraryStub(id: id)
         }
 
-        let syncedIDs = await LibrariesActor.shared.confirmedSyncedLibraryIDs()
-        if await SyncMate.shared.isAccountOfSyncedLibraries(syncedIDs, remoteZoneNames: remoteZoneNames),
-           remoteZoneNames.contains(SyncMate.librariesZoneName) {
+        if remoteZoneNames.contains(SyncMate.librariesZoneName),
+           await SyncMate.shared.isAccountAvailable() {
             for id in syncedIDs where !remoteZoneNames.contains(SyncMate.zoneName(for: id)) {
                 await LibrariesActor.shared.removeLibraryForRemoteDelete(id: id)
                 if currentLibrary.id == id {

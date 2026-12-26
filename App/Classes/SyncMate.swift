@@ -13,7 +13,7 @@ actor SyncMate {
     static let containerID = "iCloud.com.tsubuzaki.IllustMateSQLite"
 
     private let container: CKContainer
-    private var engine: CKSyncEngine?
+    private(set) var engine: CKSyncEngine?
     private let defaults = UserDefaults(suiteName: "group.com.tsubuzaki.IllustMate")
     private let stateKey = "CKSyncEngineState"
     private let accountIDKey = "SyncedICloudAccountID"
@@ -152,32 +152,52 @@ actor SyncMate {
     }
 
     func isAccountAvailable() async -> Bool {
-        guard !Self.isDisabledForScreenshots else { return false }
-        return (try? await container.accountStatus()) == .available
+        let identity = CloudIdentity()
+        guard !Self.isDisabledForScreenshots, await verifyAccount() else {
+            stop()
+            await OriginalsManager.shared.setVerifiedIdentity(nil)
+            return false
+        }
+        await OriginalsManager.shared.setVerifiedIdentity(identity)
+        return true
+    }
+
+    private func verifyAccount() async -> Bool {
+        guard let defaults, let accountID = try? await container.userRecordID().recordName else { return false }
+        if let owner = defaults.string(forKey: accountIDKey) { return owner == accountID }
+        guard let fields = try? await LibrariesActor.shared.libraryOwnershipEvidence() else { return false }
+        if !fields.isEmpty {
+            guard await matchesExistingLibrary(fields) else { return false }
+        }
+        guard (try? await container.userRecordID().recordName) == accountID else { return false }
+        if let owner = defaults.string(forKey: accountIDKey) { return owner == accountID }
+        defaults.set(accountID, forKey: accountIDKey)
+        return true
+    }
+
+    private func matchesExistingLibrary(_ records: [Data]) async -> Bool {
+        for fields in records {
+            guard let local = Self.decodeSystemFields(fields),
+                  let created = local.creationDate,
+                  let remote = try? await container.privateCloudDatabase.record(for: local.recordID),
+                  remote.creationDate == created else { continue }
+            return true
+        }
+        return false
     }
 
     func remoteZoneNames() async -> Set<String>? {
-        guard !Self.isDisabledForScreenshots else { return nil }
-        guard let zones = try? await container.privateCloudDatabase.allRecordZones() else { return nil }
+        guard await isAccountAvailable(),
+              let zones = try? await container.privateCloudDatabase.allRecordZones(),
+              await isAccountAvailable() else { return nil }
         return Set(zones.map { $0.zoneID.zoneName })
-    }
-
-    func isAccountOfSyncedLibraries(_ libraryIDs: [String], remoteZoneNames: Set<String>) async -> Bool {
-        guard let accountID = try? await container.userRecordID().recordName else { return false }
-        if let knownAccountID = defaults?.string(forKey: accountIDKey) { return knownAccountID == accountID }
-        let distinctiveIDs = libraryIDs.filter { $0 != PicLibrary.defaultID }
-        guard distinctiveIDs.isEmpty
-                || distinctiveIDs.contains(where: { remoteZoneNames.contains(Self.zoneName(for: $0)) }) else {
-            return false
-        }
-        defaults?.set(accountID, forKey: accountIDKey)
-        return true
     }
 
     @discardableResult
     func fetchAndApplyRemoteLibraries() async -> Bool {
         guard let result = try? await container.privateCloudDatabase
-            .recordZoneChanges(inZoneWith: Self.librariesZoneID, since: nil) else {
+            .recordZoneChanges(inZoneWith: Self.librariesZoneID, since: nil),
+              await isAccountAvailable() else {
             return false
         }
         var changed = false

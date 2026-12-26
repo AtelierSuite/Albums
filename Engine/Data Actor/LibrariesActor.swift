@@ -212,6 +212,15 @@ extension LibrariesActor {
         return withoutTombstoned((try? database.safeRows(query).map { $0[libraryId] }) ?? [])
     }
 
+    public func libraryOwnershipEvidence() throws -> [Data]? {
+        let query = librariesTable.filter(libraryCKSystemFields != nil).select(libraryCKSystemFields)
+        let fields = try database.safeRows(query).compactMap { try $0.get(libraryCKSystemFields) }
+        if !fields.isEmpty { return fields }
+        guard try database.scalar(librariesTable.filter(librarySyncEnabled == true).count) == 0,
+              try database.scalar(tombstonesTable.count) == 0 else { return nil }
+        return []
+    }
+
     public func confirmedSyncedLibraryIDs() -> [String] {
         let query = librariesTable
             .filter(librarySyncEnabled == true && libraryCKSystemFields != nil)

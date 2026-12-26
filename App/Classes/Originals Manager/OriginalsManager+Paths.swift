@@ -4,7 +4,8 @@ import Foundation
 extension OriginalsManager {
 
     func libraryOriginalsDirectory(for collectionID: String) -> URL? {
-        FileManager.default.url(forUbiquityContainerIdentifier: Self.containerID)?
+        guard hasVerifiedIdentity else { return nil }
+        return FileManager.default.url(forUbiquityContainerIdentifier: Self.containerID)?
             .appendingPathComponent("Originals", isDirectory: true)
             .appendingPathComponent(collectionID, isDirectory: true)
     }

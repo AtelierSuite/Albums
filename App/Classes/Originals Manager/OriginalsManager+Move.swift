@@ -36,7 +36,8 @@ extension OriginalsManager {
     }
 
     private func coordinatedMove(from source: URL, to destination: URL) async -> Bool {
-        await withCheckedContinuation { continuation in
+        guard let identity = verifiedIdentity else { return false }
+        return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let coordinator = NSFileCoordinator()
                 var coordinationError: NSError?
@@ -46,6 +47,7 @@ extension OriginalsManager {
                     writingItemAt: destination, options: .forReplacing,
                     error: &coordinationError
                 ) { sourceURL, destinationURL in
+                    guard identity.isCurrent else { return }
                     coordinator.item(at: sourceURL, willMoveTo: destinationURL)
                     do {
                         if FileManager.default.fileExists(atPath: destinationURL.path) {
