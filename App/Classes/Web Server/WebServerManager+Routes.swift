@@ -12,8 +12,6 @@ extension WebServerManager {
 
         if request.method == "GET" {
             if components.first != "api" {
-                // Serve the single-page app for the root and all client-side routes
-                // (e.g. /{albumId}/{albumId}/...), which resolve navigation in the browser.
                 return serveMainPage()
             }
             if components == ["api", "albums"] {
@@ -64,9 +62,7 @@ extension WebServerManager {
 
     // MARK: - Pagination
 
-    /// Default number of pics returned per page when listing an album.
     static let picPageSize = 60
-    /// Upper bound on a client-requested page size.
     static let maxPicPageSize = 200
 
     private static func pagination(from request: HTTPRequest) -> (offset: Int, limit: Int) {
@@ -160,7 +156,7 @@ extension WebServerManager {
         if let coverData = album.coverPhoto {
             return .ok(imageData: coverData, contentType: "image/jpeg")
         }
-        if let thumbnail = await DataActor.shared.representativeThumbnail(forAlbumWithID: id, at: 0) {
+        if let thumbnail = await DataActor.shared.representativeThumbnails(forAlbumWithID: id, limit: 1).first {
             return .ok(imageData: thumbnail, contentType: "image/jpeg")
         }
         return .notFound()
@@ -174,7 +170,9 @@ extension WebServerManager {
     }
 
     private func handleGetPicImage(id: String) async -> HTTPResponse {
-        guard let data = await DataActor.shared.imageData(forPicWithID: id) else {
+        guard let data = await PicOriginalExporter.imageData(
+            forPicID: id, in: DataActor.shared.collectionID
+        ) else {
             return .notFound()
         }
         let contentType = HTTPRequestParser.detectImageContentType(data)
@@ -231,12 +229,13 @@ extension WebServerManager {
                 let url = URL(fileURLWithPath: file.filename)
                 filename = url.deletingPathExtension().lastPathComponent
             }
-            await DataActor.shared.createPic(filename, data: file.data, inAlbumWithID: albumID)
-            uploadedCount += 1
+            if await DataActor.shared.createPic(filename, data: file.data, inAlbumWithID: albumID) != nil {
+                uploadedCount += 1
+            }
         }
 
         do {
-            let json: [String: Any] = ["uploaded": uploadedCount]
+            let json: [String: Any] = ["uploaded": uploadedCount, "failed": files.count - uploadedCount]
             let data = try JSONSerialization.data(withJSONObject: json)
             return .ok(json: data)
         } catch {

@@ -338,7 +338,6 @@ extension WebServerManager {
             <div class="loading">Loading...</div>
         </div>
 
-        <!-- Image/Video Viewer Modal -->
         <div class="modal-overlay" id="viewerModal" onclick="closeViewer(event)">
             <div class="viewer-content">
                 <img id="viewerImage" src="" alt="">
@@ -351,7 +350,6 @@ extension WebServerManager {
             </div>
         </div>
 
-        <!-- Upload Modal -->
         <div class="modal-overlay" id="uploadModal">
             <div class="upload-modal">
                 <h2>Upload Pics</h2>
@@ -375,12 +373,10 @@ extension WebServerManager {
         </div>
 
         <script>
-            // State
             let currentPath = [];
             let currentAlbumId = null;
             let selectedFiles = [];
 
-            // Lazy pic loading state
             const PIC_PAGE_SIZE = 60;
             let totalPicCount = 0;
             let loadedPicCount = 0;
@@ -390,7 +386,6 @@ extension WebServerManager {
             let picObserver = null;
             let picLoadToken = 0;
 
-            // Navigation
             function currentPathUrl() {
                 if (currentPath.length === 0) return '/';
                 return '/' + currentPath.map(p => encodeURIComponent(p.id)).join('/');
@@ -459,7 +454,6 @@ extension WebServerManager {
                 }
             }
 
-            // Rendering
             function renderBreadcrumb() {
                 const el = document.getElementById('breadcrumb');
                 el.innerHTML = '';
@@ -649,7 +643,6 @@ extension WebServerManager {
                 picSentinel = null;
             }
 
-            // Image/Video Viewer
             function openViewer(picId, picName, isVideo) {
                 const modal = document.getElementById('viewerModal');
                 const img = document.getElementById('viewerImage');
@@ -690,7 +683,6 @@ extension WebServerManager {
                 document.body.style.overflow = '';
             }
 
-            // Upload
             function openUpload() {
                 document.getElementById('uploadModal').classList.add('active');
                 document.getElementById('fileInput').value = '';
@@ -707,7 +699,6 @@ extension WebServerManager {
                 selectedFiles = [];
             }
 
-            // Drop zone
             const dropZone = document.getElementById('dropZone');
             dropZone.addEventListener('dragover', (e) => {
                 e.preventDefault();
@@ -768,7 +759,9 @@ extension WebServerManager {
                     const resp = await fetch(url, { method: 'POST', body: formData });
                     const result = await resp.json();
                     progressFill.style.width = '100%';
-                    statusText.textContent = result.uploaded + ' image' + (result.uploaded !== 1 ? 's' : '') + ' uploaded!';
+                    statusText.textContent = result.uploaded
+                        + ' image' + (result.uploaded !== 1 ? 's' : '') + ' uploaded'
+                        + (result.failed ? ', ' + result.failed + ' failed.' : '!');
                     setTimeout(() => {
                         closeUpload();
                         if (currentAlbumId) {
@@ -783,7 +776,6 @@ extension WebServerManager {
                 }
             }
 
-            // Keyboard
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
                     closeViewer();
@@ -791,10 +783,8 @@ extension WebServerManager {
                 }
             });
 
-            // Routing
             window.addEventListener('popstate', () => restoreFromUrl());
 
-            // Init
             restoreFromUrl();
         </script>
     </body>

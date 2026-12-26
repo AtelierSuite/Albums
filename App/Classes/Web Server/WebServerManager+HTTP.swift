@@ -21,8 +21,7 @@ struct HTTPResponse: Sendable {
             statusCode: 200,
             statusText: "OK",
             headers: [
-                "Content-Type": "application/json; charset=utf-8",
-                "Access-Control-Allow-Origin": "*"
+                "Content-Type": "application/json; charset=utf-8"
             ],
             body: json
         )
@@ -61,18 +60,9 @@ struct HTTPResponse: Sendable {
         defer { try? fileHandle.close() }
 
         if let rangeHeader, rangeHeader.hasPrefix("bytes=") {
-            let rangeSpec = String(rangeHeader.dropFirst("bytes=".count))
-            let parts = rangeSpec.split(separator: "-", maxSplits: 1)
-            let start = Int(parts[0]) ?? 0
-            let end: Int
-            if parts.count > 1 && !parts[1].isEmpty {
-                end = min(Int(parts[1]) ?? (fileSize - 1), fileSize - 1)
-            } else {
-                // Serve up to 1 MB per range request
-                end = min(start + 1_048_575, fileSize - 1)
-            }
-
-            guard start <= end && start < fileSize else {
+            guard let (start, end) = HTTPRequestParser.byteRange(
+                from: rangeHeader.dropFirst("bytes=".count), fileSize: fileSize
+            ) else {
                 return HTTPResponse(
                     statusCode: 416,
                     statusText: "Range Not Satisfiable",
@@ -166,6 +156,19 @@ struct MultipartFile: Sendable {
 
 enum HTTPRequestParser {
 
+    static func byteRange(from spec: Substring, fileSize: Int) -> (start: Int, end: Int)? {
+        let parts = spec.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
+        guard parts.count == 2, fileSize > 0 else { return nil }
+        if parts[0].isEmpty {
+            guard let suffixLength = Int(parts[1]), suffixLength > 0 else { return nil }
+            return (max(fileSize - suffixLength, 0), fileSize - 1)
+        }
+        guard let start = Int(parts[0]), start >= 0, start < fileSize else { return nil }
+        let lastByte = fileSize - 1
+        let end = parts[1].isEmpty ? min(lastByte, start + 1_048_575) : min(Int(parts[1]) ?? lastByte, lastByte)
+        return start <= end ? (start, end) : nil
+    }
+
     static func parse(headerString: String, body: Data) -> HTTPRequest {
         let lines = headerString.components(separatedBy: "\r\n")
         guard let requestLine = lines.first else {
@@ -251,7 +254,6 @@ enum HTTPRequestParser {
             guard partStart < partEnd else { continue }
             let partData = body[partStart..<partEnd]
 
-            // Skip the \r\n after boundary marker
             guard partData.count > 2 else { continue }
             let contentData: Data
             if partData.starts(with: crlf) {
@@ -260,14 +262,12 @@ enum HTTPRequestParser {
                 contentData = Data(partData)
             }
 
-            // Check for closing boundary marker (--)
             if contentData.starts(with: Data("--".utf8)) { continue }
 
             guard let headerBodySplit = contentData.range(of: crlfCrlf) else { continue }
             let headersData = contentData[contentData.startIndex..<headerBodySplit.lowerBound]
             var fileBody = Data(contentData[headerBodySplit.upperBound...])
 
-            // Remove trailing \r\n if present
             if fileBody.count >= 2 && fileBody.suffix(2) == crlf {
                 fileBody = Data(fileBody.dropLast(2))
             }

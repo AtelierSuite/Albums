@@ -12,7 +12,6 @@ class WebServerManager {
     var isRunning: Bool = false
     var localIPAddress: String?
     var port: UInt16 = 1693
-    var connectionCount: Int = 0
     var keepScreenOn: Bool = false {
         didSet {
             updateIdleTimer()
@@ -73,7 +72,6 @@ class WebServerManager {
         }
         activeConnections.removeAll()
         isRunning = false
-        connectionCount = 0
         localIPAddress = nil
         UIApplication.shared.isIdleTimerDisabled = false
     }
@@ -89,7 +87,6 @@ class WebServerManager {
     private func handleNewConnection(_ connection: NWConnection) {
         let connectionID = ObjectIdentifier(connection)
         activeConnections[connectionID] = connection
-        connectionCount = activeConnections.count
 
         connection.stateUpdateHandler = { [weak self] state in
             Task { @MainActor [weak self] in
@@ -97,7 +94,6 @@ class WebServerManager {
                 switch state {
                 case .cancelled, .failed:
                     self.activeConnections.removeValue(forKey: connectionID)
-                    self.connectionCount = self.activeConnections.count
                 default:
                     break
                 }
@@ -152,7 +148,7 @@ class WebServerManager {
                 )
             } else {
                 let body = Data(currentBody.prefix(contentLength))
-                let request = Self.buildHTTPRequest(headerString: headerString, body: body)
+                let request = HTTPRequestParser.parse(headerString: headerString, body: body)
                 self.dispatchRequest(request, on: connection)
             }
         }
@@ -182,7 +178,7 @@ class WebServerManager {
                 )
             } else {
                 let body = Data(buffer.prefix(expectedLength))
-                let request = Self.buildHTTPRequest(headerString: headerString, body: body)
+                let request = HTTPRequestParser.parse(headerString: headerString, body: body)
                 self.dispatchRequest(request, on: connection)
             }
         }
@@ -205,34 +201,34 @@ class WebServerManager {
     // MARK: - IP Address Discovery
 
     func refreshIPAddress() {
-        var address: String?
         var ifaddr: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&ifaddr) == 0, let firstAddr = ifaddr else { return }
         defer { freeifaddrs(ifaddr) }
 
+        var addresses: [(name: String, address: String)] = []
         for ptr in sequence(first: firstAddr, next: { $0.pointee.ifa_next }) {
             let interface = ptr.pointee
-            let addrFamily = interface.ifa_addr.pointee.sa_family
-            if addrFamily == UInt8(AF_INET) {
-                let name = String(cString: interface.ifa_name)
-                if name == "en0" {
-                    var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-                    getnameinfo(
-                        interface.ifa_addr,
-                        socklen_t(interface.ifa_addr.pointee.sa_len),
-                        &hostname,
-                        socklen_t(hostname.count),
-                        nil, 0,
-                        NI_NUMERICHOST
-                    )
-                    address = String(
-                        decoding: hostname.map { UInt8(bitPattern: $0) }.prefix(while: { $0 != 0 }),
-                        as: UTF8.self
-                    )
-                }
-            }
+            let flags = Int32(interface.ifa_flags)
+            guard let socketAddress = interface.ifa_addr,
+                  socketAddress.pointee.sa_family == UInt8(AF_INET),
+                  flags & IFF_UP != 0, flags & IFF_RUNNING != 0,
+                  flags & IFF_LOOPBACK == 0, flags & IFF_POINTOPOINT == 0 else { continue }
+            var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(
+                socketAddress, socklen_t(socketAddress.pointee.sa_len),
+                &hostname, socklen_t(hostname.count),
+                nil, 0,
+                NI_NUMERICHOST
+            ) == 0 else { continue }
+            let address = String(
+                decoding: hostname.map { UInt8(bitPattern: $0) }.prefix(while: { $0 != 0 }),
+                as: UTF8.self
+            )
+            addresses.append((String(cString: interface.ifa_name), address))
         }
-        localIPAddress = address
+        localIPAddress = (addresses.first { $0.name == "en0" }
+            ?? addresses.first { $0.name.hasPrefix("en") }
+            ?? addresses.first)?.address
     }
 
     // MARK: - HTTP Parsing Helpers (nonisolated)
@@ -243,13 +239,9 @@ class WebServerManager {
             let lower = line.lowercased()
             if lower.hasPrefix("content-length:") {
                 let value = line.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)
-                return Int(value) ?? 0
+                return max(Int(value) ?? 0, 0)
             }
         }
         return 0
-    }
-
-    nonisolated static func buildHTTPRequest(headerString: String, body: Data) -> HTTPRequest {
-        HTTPRequestParser.parse(headerString: headerString, body: body)
     }
 }
