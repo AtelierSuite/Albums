@@ -73,7 +73,9 @@ extension DataActor {
         var usedNames: [String: Set<String>] = [:]
         let total = pics.count
         await progress?(0, total)
-        await options.prefetch?(pics.filter { !hasLocalOriginal($0) && !skipping.contains($0.id) }.map(\.id))
+        await options.prefetch?(pics.filter {
+            !hasLocalOriginal(atRelativePath: $0.filePath) && !skipping.contains($0.id)
+        }.map(\.id))
         for (index, pic) in pics.enumerated() {
             if skipping.contains(pic.id) {
                 await progress?(index + 1, total)
@@ -107,22 +109,12 @@ extension DataActor {
         for pic: FolderBackupPic,
         originalProvider: (@Sendable (String) async -> Data?)?
     ) async -> FolderBackupSource? {
-        if hasLocalOriginal(pic), let path = pic.filePath {
-            let localURL = pic.mediaType == MediaType.video.rawValue
-                ? videoFileURL(forRelativePath: path)
-                : imageFileURL(forRelativePath: path)
+        if let path = pic.filePath, hasLocalOriginal(atRelativePath: path) {
+            let localURL = mediaFileURL(forRelativePath: path)
             return FolderBackupSource(url: localURL, data: nil)
         }
         guard let data = await originalProvider?(pic.id) else { return nil }
         return FolderBackupSource(url: nil, data: data)
-    }
-
-    private func hasLocalOriginal(_ pic: FolderBackupPic) -> Bool {
-        guard let path = pic.filePath else { return false }
-        let localURL = pic.mediaType == MediaType.video.rawValue
-            ? videoFileURL(forRelativePath: path)
-            : imageFileURL(forRelativePath: path)
-        return FileManager.default.fileExists(atPath: localURL.path)
     }
 
     // MARK: - Layout
@@ -209,8 +201,8 @@ extension DataActor {
 
     private static func uniqueName(_ stem: String, fileExtension: String?,
                                    taken: inout Set<String>) -> String {
-        let base = (stem as NSString).deletingPathExtension.isEmpty
-            ? stem : (stem as NSString).deletingPathExtension
+        let strippedStem = (stem as NSString).deletingPathExtension
+        let base = fileExtension == nil || strippedStem.isEmpty ? stem : strippedStem
         var candidate = fileExtension.map { "\(base).\($0)" } ?? base
         var suffix = 2
         while taken.contains(candidate.lowercased()) {

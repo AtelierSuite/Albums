@@ -119,7 +119,7 @@ extension DataActor {
             try backupDB.vacuum()
         }
         let query = picsTable
-            .filter(picData == nil)
+            .filter(picData == nil || Expression<Bool?>(literal: "length(\"data\") = 0"))
             .select(picId, picMediaType, picFilePath)
         var work: [BackupOriginal] = []
         for row in try backupDB.safeRows(query) {
@@ -129,7 +129,9 @@ extension DataActor {
         }
         let total = work.count
         await progress?(0, total)
-        await prefetch?(work.filter { !hasLocalOriginal($0) && !skipping.contains($0.id) }.map(\.id))
+        await prefetch?(work.filter {
+            !hasLocalOriginal(atRelativePath: $0.path) && !skipping.contains($0.id)
+        }.map(\.id))
         for (index, item) in work.enumerated() {
             if skipping.contains(item.id) {
                 try backupDB.run(picsTable.filter(picId == item.id).delete())
@@ -137,7 +139,6 @@ extension DataActor {
                 continue
             }
             guard let blob = await originalBytes(picID: item.id,
-                                                 mediaType: item.mediaType,
                                                  filePath: item.path,
                                                  originalProvider: originalProvider) else {
                 throw BackupError.originalUnavailable
@@ -151,25 +152,17 @@ extension DataActor {
         }
     }
 
-    private func hasLocalOriginal(_ item: BackupOriginal) -> Bool {
-        guard let path = item.path else { return false }
-        let localURL = item.mediaType == MediaType.video.rawValue
-            ? videoFileURL(forRelativePath: path)
-            : imageFileURL(forRelativePath: path)
-        return FileManager.default.fileExists(atPath: localURL.path)
+    func hasLocalOriginal(atRelativePath path: String?) -> Bool {
+        guard let path else { return false }
+        return FileManager.default.fileExists(atPath: mediaFileURL(forRelativePath: path).path)
     }
 
-    public func originalBytes(picID: String, mediaType: Int, filePath: String?,
+    public func originalBytes(picID: String, filePath: String?,
                               originalProvider: (@Sendable (String) async -> Data?)?) async -> Data? {
-        let isVideo = mediaType == MediaType.video.rawValue
-        if let filePath {
-            let localURL = isVideo
-                ? videoFileURL(forRelativePath: filePath)
-                : imageFileURL(forRelativePath: filePath)
-            if FileManager.default.fileExists(atPath: localURL.path),
-               let data = try? Data(contentsOf: localURL) {
-                return data
-            }
+        if let filePath,
+           let data = try? Data(contentsOf: mediaFileURL(forRelativePath: filePath)),
+           !data.isEmpty {
+            return data
         }
         return await originalProvider?(picID)
     }
@@ -178,24 +171,17 @@ extension DataActor {
                                availability: (@Sendable (String) async -> Bool)? = nil) async -> BackupPreflight {
         var bytes = fileSize(at: databaseURL)
         var unavailable: [String] = []
-        var rows: [(id: String, mediaType: Int, path: String?)] = []
-        let livePics = picsTable.filter(picDateDeleted == nil).select(picId, picMediaType, picFilePath)
+        var rows: [(id: String, path: String?)] = []
+        let livePics = picsTable.filter(picDateDeleted == nil).select(picId, picFilePath)
         if let prepared = try? database.safeRows(livePics) {
             for row in prepared {
-                rows.append((row[picId], (try? row.get(picMediaType)) ?? 0,
-                             (try? row.get(picFilePath)) ?? nil))
+                rows.append((row[picId], (try? row.get(picFilePath)) ?? nil))
             }
         }
         for row in rows {
-            let isVideo = row.mediaType == MediaType.video.rawValue
-            if let path = row.path {
-                let localURL = isVideo
-                    ? videoFileURL(forRelativePath: path)
-                    : imageFileURL(forRelativePath: path)
-                if FileManager.default.fileExists(atPath: localURL.path) {
-                    bytes += fileSize(at: localURL)
-                    continue
-                }
+            if let path = row.path, hasLocalOriginal(atRelativePath: path) {
+                bytes += fileSize(at: mediaFileURL(forRelativePath: path))
+                continue
             }
             if let size = await sizeProvider?(row.id) { bytes += size }
             if let availability, await availability(row.id) == false {
@@ -226,13 +212,14 @@ extension DataActor {
         }
         let foreignDB = try Connection(url.path)
         let imported: Int
+        var alreadyPresent = 0
         if let targetAlbumID {
             imported = try importIntoAlbum(targetAlbumID, from: foreignDB)
         } else {
-            imported = try mergeBackup(from: foreignDB)
+            (imported, alreadyPresent) = try mergeBackup(from: foreignDB)
         }
         notifyLocalMutation()
-        guard imported > 0 else { throw BackupError.nothingRestored }
+        guard imported + alreadyPresent > 0 else { throw BackupError.nothingRestored }
         return imported
     }
 
@@ -263,6 +250,12 @@ extension DataActor {
             _ = try? database.run(albumsTable.filter(albumId == newID)
                 .update(albumParentId <- newParentID))
         }
+        for foreignPrefs in foreignPreferences(in: foreignDB) {
+            guard let newID = albumIDMap[foreignPrefs.albumID] else { continue }
+            var prefs = foreignPrefs
+            prefs.albumID = newID
+            insertPreferencesForMigration(prefs)
+        }
         for foreignPic in try foreignDB.safeRows(picsTable) {
             let oldAlbumID = try? foreignPic.get(picAlbumId)
             let mappedAlbumID = oldAlbumID.flatMap { albumIDMap[$0] } ?? targetAlbumID
@@ -273,8 +266,9 @@ extension DataActor {
         return imported
     }
 
-    private func mergeBackup(from foreignDB: Connection) throws -> Int {
+    private func mergeBackup(from foreignDB: Connection) throws -> (imported: Int, alreadyPresent: Int) {
         var imported = 0
+        var alreadyPresent = 0
         for foreignAlbum in try foreignDB.safeRows(albumsTable) {
             let insert = albumsTable.insert(or: .ignore,
                 albumId <- (try? foreignAlbum.get(albumId)) ?? UUID().uuidString,
@@ -283,22 +277,42 @@ extension DataActor {
                 albumParentId <- (try? foreignAlbum.get(albumParentId)),
                 albumDateCreated <- (try? foreignAlbum.get(albumDateCreated)) ?? Date.now.timeIntervalSince1970
             )
-            if (try? database.run(insert)) != nil { imported += 1 }
+            guard (try? database.run(insert)) != nil else { continue }
+            if database.changes > 0 { imported += 1 } else { alreadyPresent += 1 }
         }
+        for prefs in foreignPreferences(in: foreignDB) {
+            insertPreferencesForMigration(prefs)
+        }
+        let trashedPicIDs = Set(allRecentlyDeletedPicIDs())
+        var restoredPicIDs: [String] = []
         for foreignPic in try foreignDB.safeRows(picsTable) {
             let id = (try? foreignPic.get(picId)) ?? UUID().uuidString
-            if ((try? database.scalar(picsTable.filter(picId == id).count)) ?? 0) > 0 { continue }
+            if trashedPicIDs.contains(id) {
+                restoredPicIDs.append(id)
+                continue
+            }
+            if ((try? database.scalar(picsTable.filter(picId == id).count)) ?? 0) > 0 {
+                alreadyPresent += 1
+                continue
+            }
             let albumID = try? foreignPic.get(picAlbumId)
             if importForeignPic(foreignPic, newID: id, albumID: albumID) { imported += 1 }
         }
-        return imported
+        restoreFromRecentlyDeleted(picIDs: restoredPicIDs)
+        return (imported + restoredPicIDs.count, alreadyPresent)
+    }
+
+    private func foreignPreferences(in foreignDB: Connection) -> [AlbumPreferences] {
+        ((try? foreignDB.safeRows(preferencesTable)) ?? []).compactMap { row in
+            (try? row.get(prefAlbumId)).map { albumPreferences(from: row, albumID: $0) }
+        }
     }
 
     @discardableResult
     private func importForeignPic(_ row: Row, newID: String, albumID: String?) -> Bool {
         let mediaType = (try? row.get(picMediaType)) ?? 0
         let foreignFilePath = try? row.get(picFilePath)
-        guard let blob = try? row.get(picData) else { return false }
+        guard let blob = try? row.get(picData), !blob.isEmpty else { return false }
         let relativePath: String?
         if mediaType == MediaType.video.rawValue {
             let ext = foreignFilePath.flatMap { ($0 as NSString).pathExtension }
@@ -316,20 +330,13 @@ extension DataActor {
             picThumbnailData <- (try? row.get(picThumbnailData)),
             picMediaType <- mediaType,
             picDuration <- (try? row.get(picDuration)) ?? nil,
-            picFilePath <- relativePath
+            picFilePath <- relativePath,
+            picPinnedAt <- (try? row.get(picPinnedAt)) ?? nil
         )
         guard (try? database.run(insert)) != nil else {
-            deleteStoredFile(atRelativePath: relativePath, isVideo: mediaType == MediaType.video.rawValue)
+            deleteMediaFile(atRelativePath: relativePath)
             return false
         }
         return true
-    }
-
-    private func deleteStoredFile(atRelativePath path: String, isVideo: Bool) {
-        if isVideo {
-            deleteVideoFile(atRelativePath: path)
-        } else {
-            deleteImageFile(atRelativePath: path)
-        }
     }
 }

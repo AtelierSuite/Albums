@@ -32,6 +32,7 @@ public struct PicMoveRecord: Sendable {
     public let mediaType: Int
     public let duration: Double?
     public let filePath: String?
+    public let pinnedAt: Double?
 
     public init(
         id: String,
@@ -41,7 +42,8 @@ public struct PicMoveRecord: Sendable {
         thumbnail: Data? = nil,
         mediaType: Int,
         duration: Double? = nil,
-        filePath: String? = nil
+        filePath: String? = nil,
+        pinnedAt: Double? = nil
     ) {
         self.id = id
         self.name = name
@@ -51,6 +53,7 @@ public struct PicMoveRecord: Sendable {
         self.mediaType = mediaType
         self.duration = duration
         self.filePath = filePath
+        self.pinnedAt = pinnedAt
     }
 
     public var resolvedMediaType: MediaType { MediaType(rawValue: mediaType) ?? .pic }
@@ -121,15 +124,19 @@ extension DataActor {
             thumbnail: (try? row.get(picThumbnailData)) ?? nil,
             mediaType: (try? row.get(picMediaType)) ?? 0,
             duration: (try? row.get(picDuration)) ?? nil,
-            filePath: (try? row.get(picFilePath)) ?? nil
+            filePath: (try? row.get(picFilePath)) ?? nil,
+            pinnedAt: (try? row.get(picPinnedAt)) ?? nil
         )
     }
 
     public func storedPreferences(forAlbumWithID albumID: String) -> AlbumPreferences? {
         let query = preferencesTable.filter(prefAlbumId == albumID)
-        guard let row = try? database.pluck(query) else { return nil }
-        return AlbumPreferences(
-            albumID: (try? row.get(prefAlbumId)) ?? albumID,
+        return (try? database.pluck(query)).map { albumPreferences(from: $0, albumID: albumID) }
+    }
+
+    func albumPreferences(from row: Row, albumID: String) -> AlbumPreferences {
+        AlbumPreferences(
+            albumID: albumID,
             albumSort: (try? row.get(prefAlbumSort)) ?? AlbumPreferences.defaults.albumSort,
             albumViewStyle: (try? row.get(prefAlbumViewStyle)) ?? AlbumPreferences.defaults.albumViewStyle,
             albumColumnCount: (try? row.get(prefAlbumColumnCount)) ?? AlbumPreferences.defaults.albumColumnCount,
@@ -164,6 +171,7 @@ extension DataActor {
             picMediaType <- record.mediaType,
             picDuration <- record.duration,
             picFilePath <- filePath,
+            picPinnedAt <- record.pinnedAt,
             syncDirty <- true,
             syncOriginalSynced <- originalSynced,
             syncLastModified <- syncTimestamp
@@ -175,7 +183,7 @@ extension DataActor {
     public func adoptImageFile(from sourceURL: URL, id: String) -> String? {
         ensureImagesDirectoryExists()
         let relativePath = "\(Self.imagesDirectoryName)/\(id)"
-        let destinationURL = imageFileURL(forRelativePath: relativePath)
+        let destinationURL = mediaFileURL(forRelativePath: relativePath)
         do {
             if FileManager.default.fileExists(atPath: destinationURL.path) {
                 try FileManager.default.removeItem(at: destinationURL)
@@ -192,7 +200,7 @@ extension DataActor {
         ensureVideosDirectoryExists()
         let filename = "\(id).\(fileExtension)"
         let relativePath = "\(Self.videosDirectoryName)/\(filename)"
-        let destinationURL = videoFileURL(forRelativePath: relativePath)
+        let destinationURL = mediaFileURL(forRelativePath: relativePath)
         do {
             if FileManager.default.fileExists(atPath: destinationURL.path) {
                 try FileManager.default.removeItem(at: destinationURL)
@@ -205,21 +213,13 @@ extension DataActor {
         }
     }
 
-    public func deleteAdoptedFile(atRelativePath path: String) {
-        if isImagePath(path) {
-            deleteImageFile(atRelativePath: path)
-        } else {
-            deleteVideoFile(atRelativePath: path)
-        }
-    }
-
     public func deleteMovedRecords(albumIDs: [String], picIDs: [String]) {
         if !picIDs.isEmpty {
             let selectQuery = picsTable.filter(picIDs.contains(picId)).select(picFilePath)
             if let rows = try? database.safeRows(selectQuery) {
                 for row in rows {
                     if let path = try? row.get(picFilePath) {
-                        deleteAdoptedFile(atRelativePath: path)
+                        deleteMediaFile(atRelativePath: path)
                     }
                 }
             }
