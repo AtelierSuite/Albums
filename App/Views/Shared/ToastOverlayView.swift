@@ -3,6 +3,7 @@ import SwiftUI
 struct ToastOverlayView: View {
 
     var priority: Int = 0
+    var depth: Int = 0
     var topPadding: CGFloat = 16.0
     var onUndoComplete: () -> Void = {}
 
@@ -25,7 +26,7 @@ struct ToastOverlayView: View {
         }
         .animation(.smooth(duration: 0.35), value: manager.current?.id)
         .onAppear {
-            manager.registerPresenter(id: presenterID, priority: priority)
+            manager.registerPresenter(id: presenterID, priority: priority, depth: depth)
         }
         .onDisappear {
             manager.unregisterPresenter(id: presenterID)

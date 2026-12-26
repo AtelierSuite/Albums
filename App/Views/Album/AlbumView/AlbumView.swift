@@ -81,7 +81,7 @@ struct AlbumView: View {
     var body: some View {
         contentWithObservers
             .overlay(alignment: .top) {
-                ToastOverlayView(priority: 0) {
+                ToastOverlayView(priority: 0, depth: navigation.depth(ofAlbumWithID: currentAlbum?.id)) {
                     navigation.signalContentChanged()
                 }
             }

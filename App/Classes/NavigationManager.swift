@@ -73,6 +73,12 @@ class NavigationManager: ObservableObject {
         picRevealRequest = PicRevealRequest(picID: picID, albumID: albumID, opensViewer: opensViewer)
     }
 
+    func depth(ofAlbumWithID albumID: String?) -> Int {
+        collectionTabPath.lastIndex {
+            if case .album(let album) = $0 { album.id == albumID } else { false }
+        } ?? -1
+    }
+
     func saveLibraryLocation() {
         switch collectionTabPath.first {
         case .library: defaults?.set("library", forKey: lastLocationKey)
