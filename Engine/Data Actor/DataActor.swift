@@ -30,7 +30,6 @@ public actor DataActor {
     public nonisolated let collectionID: String
     public let database: Connection
     public let databaseURL: URL
-    private var isIncrementalAutoVacuumActive: Bool
 
     public let albumsTable = Table("albums")
     public let picsTable = Table("pics")
@@ -82,22 +81,7 @@ public actor DataActor {
 
     public init(collectionID: String) {
         self.collectionID = collectionID
-        let databaseFileName = "Collection.db"
-        let fileManager = FileManager.default
-
-        if let appGroupURL = fileManager.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.tsubuzaki.IllustMate"
-        ) {
-            if collectionID == PicLibrary.defaultID {
-                self.databaseURL = appGroupURL.appendingPathComponent(databaseFileName)
-            } else {
-                let folderURL = appGroupURL.appendingPathComponent(collectionID)
-                try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
-                self.databaseURL = folderURL.appendingPathComponent(databaseFileName)
-            }
-        } else {
-            fatalError()
-        }
+        self.databaseURL = PicLibrary.databaseURL(fileName: "Collection.db", collectionID: collectionID)
 
         let database: Connection
         do {
@@ -107,10 +91,6 @@ public actor DataActor {
         }
         self.database = database
         _ = try? database.execute("PRAGMA journal_mode = WAL;")
-        // PRAGMA auto_vacuum reports the requested value immediately, even before
-        // a VACUUM applies it, so read the real mode before requesting the change.
-        let activeAutoVacuumMode = (try? database.scalar("PRAGMA auto_vacuum")) as? Int64 ?? 0
-        self.isIncrementalAutoVacuumActive = activeAutoVacuumMode == 2
         _ = try? database.execute("PRAGMA auto_vacuum = INCREMENTAL;")
         do {
             try database.run(albumsTable.create(ifNotExists: true) { table in
@@ -180,56 +160,10 @@ public actor DataActor {
         }
     }
 
-    /// Current auto_vacuum mode: 0 = NONE, 1 = FULL, 2 = INCREMENTAL.
-    public func autoVacuumMode() -> Int64 {
-        ((try? database.scalar("PRAGMA auto_vacuum")) as? Int64) ?? 0
-    }
-
-    @discardableResult
-    public func ensureIncrementalAutoVacuum() -> Bool {
-        if isIncrementalAutoVacuumActive { return true }
-        // The auto_vacuum = INCREMENTAL requested at init only takes effect once
-        // a full VACUUM rewrites the database into incremental mode.
-        guard freeBytesAtDatabaseLocation() > databaseFileSizeBytes() else { return false }
-        do {
-            try database.vacuum()
-        } catch {
-            debugPrint("Auto-vacuum conversion VACUUM failed: \(error)")
-        }
-        isIncrementalAutoVacuumActive = autoVacuumMode() == 2
-        return isIncrementalAutoVacuumActive
-    }
-
-    @discardableResult
-    public func reclaimDiskSpace() -> Bool {
-        if ensureIncrementalAutoVacuum() {
-            do {
-                try database.execute("PRAGMA incremental_vacuum;")
-                return true
-            } catch {
-                debugPrint("Incremental vacuum failed: \(error)")
-                return false
-            }
-        }
-        do {
-            try database.vacuum()
-            return true
-        } catch {
-            debugPrint("VACUUM failed: \(error)")
-            return false
-        }
-    }
-
-    @discardableResult
-    public func vacuum() -> Bool {
-        reclaimDiskSpace()
-    }
-
     @discardableResult
     public func compactDatabase() -> Bool {
         do {
             try database.vacuum()
-            isIncrementalAutoVacuumActive = autoVacuumMode() == 2
             return true
         } catch {
             debugPrint("VACUUM failed: \(error)")
@@ -237,33 +171,16 @@ public actor DataActor {
         }
     }
 
-    public func databaseFileSizeBytes() -> Int64 {
-        let attributes = try? FileManager.default.attributesOfItem(atPath: databaseURL.path)
-        return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
-    }
-
-    public func freeBytesAtDatabaseLocation() -> Int64 {
-        let values = try? databaseURL.resourceValues(
-            forKeys: [.volumeAvailableCapacityForImportantUsageKey]
-        )
-        return values?.volumeAvailableCapacityForImportantUsage ?? Int64.max
-    }
-
     // MARK: - Row to Model Helpers
 
-    public func albumFrom(row: Row, loadChildren: Bool = false) -> Album {
+    public func albumFrom(row: Row) -> Album {
         let id = (try? row.get(albumId)) ?? ""
         let name = (try? row.get(albumName)) ?? ""
         let cover = try? row.get(albumCoverPhoto)
         let parentId = try? row.get(albumParentId)
         let dateCreated = Date(timeIntervalSince1970: (try? row.get(albumDateCreated)) ?? 0)
-        let album = Album(id: id, name: name, coverPhoto: cover ?? nil,
-                          parentAlbumID: parentId ?? nil, dateCreated: dateCreated)
-        if loadChildren {
-            album.childAlbums = fetchChildAlbums(forAlbumID: id)
-            album.childPics = fetchChildPics(forAlbumID: id)
-        }
-        return album
+        return Album(id: id, name: name, coverPhoto: cover ?? nil,
+                     parentAlbumID: parentId ?? nil, dateCreated: dateCreated)
     }
 
     public func albumCoverData(forAlbumWithID albumID: String) -> Data? {
@@ -310,20 +227,6 @@ public actor DataActor {
         pic.thumbnailAspectRatio = aspectRatio
         pic.aiContent = aiContent.flatMap(AIContentKind.init(rawValue:))
         return pic
-    }
-
-    public func fetchChildAlbums(forAlbumID id: String) -> [Album] {
-        let query = albumsTable.filter(albumParentId == id)
-        return (try? database.safeRows(query).map { albumFrom(row: $0, loadChildren: false) }) ?? []
-    }
-
-    public func fetchChildPics(forAlbumID id: String) -> [Pic] {
-        let query = picsTable
-            .filter(picAlbumId == id && picDateDeleted == nil)
-            .select(picId, picName, picAlbumId,
-                    picDateAdded, picThumbnailData,
-                    picMediaType, picDuration, picFilePath, picPinnedAt)
-        return (try? database.safeRows(query).map { picFrom(row: $0) }) ?? []
     }
 }
 

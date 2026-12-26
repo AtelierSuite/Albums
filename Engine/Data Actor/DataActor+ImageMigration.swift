@@ -174,7 +174,7 @@ extension DataActor {
         let query = picsTable.filter(picId == id).select(picFilePath)
         if let row = try? database.pluck(query),
            let path = (try? row.get(picFilePath)) ?? nil {
-            deleteImageFile(atRelativePath: path)
+            deleteMediaFile(atRelativePath: path)
         }
         _ = try? database.run(picsTable.filter(picId == id).update(picFilePath <- nil))
     }
@@ -184,7 +184,7 @@ extension DataActor {
         let query = picsTable.filter(picId == id).select(picFilePath)
         guard let row = try? database.pluck(query),
               let path = try? row.get(picFilePath),
-              let fileData = try? Data(contentsOf: imageFileURL(forRelativePath: path)) else {
+              let fileData = try? Data(contentsOf: mediaFileURL(forRelativePath: path)) else {
             return false
         }
         return fileData == blob

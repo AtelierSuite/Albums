@@ -19,9 +19,7 @@ extension DataActor {
 
     public func albumsWithCounts(sortedBy sortType: SortType) throws -> [Album] {
         let rows = try database.safeRows(albumsTable)
-        let albums = rows.map { row -> Album in
-            albumFrom(row: row, loadChildren: false)
-        }
+        let albums = rows.map { albumFrom(row: $0) }
         populateCounts(for: albums)
         return sortAlbum(albums, sortedBy: sortType)
     }
@@ -95,42 +93,9 @@ extension DataActor {
         return rows.compactMap { try? $0.get(picThumbnailData) }
     }
 
-    public func representativeThumbnail(forAlbumWithID albumID: String, at offset: Int) -> Data? {
-        let query = picsTable
-            .filter(picAlbumId == albumID && picDateDeleted == nil)
-            .select(picThumbnailData)
-            .order(picDateAdded.desc)
-            .limit(1, offset: offset)
-        guard let row = try? database.pluck(query) else { return nil }
-        return try? row.get(picThumbnailData)
-    }
-
-    /// Executes one small indexed query per album inside a single actor call,
-    /// avoiding both actor serialization overhead and expensive window functions.
-    public func batchRepresentativeThumbnails(
-        forAlbumIDs albumIDs: [String], limit: Int = 3
-    ) -> [String: [Data]] {
-        guard !albumIDs.isEmpty else { return [:] }
-
-        var result: [String: [Data]] = [:]
-        for albumID in albumIDs {
-            let query = picsTable
-                .filter(picAlbumId == albumID && picDateDeleted == nil)
-                .select(picThumbnailData)
-                .order(picDateAdded.desc)
-                .limit(limit)
-            guard let rows = try? database.safeRows(query) else { continue }
-            let thumbnails = rows.compactMap { try? $0.get(picThumbnailData) }
-            if !thumbnails.isEmpty {
-                result[albumID] = thumbnails
-            }
-        }
-        return result
-    }
-
     public func album(for id: String) -> Album? {
         let query = albumsTable.filter(albumId == id)
-        return try? database.pluck(query).map { albumFrom(row: $0, loadChildren: false) }
+        return try? database.pluck(query).map { albumFrom(row: $0) }
     }
 
     public func albumNames() -> [(id: String, name: String)] {
@@ -194,18 +159,8 @@ extension DataActor {
         }
     }
 
-    public func albumCount(forAlbumWithID id: String) -> Int {
-        let query = albumsTable.filter(albumParentId == id)
-        return (try? database.scalar(query.count)) ?? 0
-    }
-
     public func picCount() -> Int {
         return (try? database.scalar(picsTable.filter(picDateDeleted == nil).count)) ?? 0
-    }
-
-    public func picCount(forAlbumWithID id: String) -> Int {
-        let query = picsTable.filter(picAlbumId == id && picDateDeleted == nil)
-        return (try? database.scalar(query.count)) ?? 0
     }
 
     public func albumCount() -> Int {
@@ -258,29 +213,7 @@ extension DataActor {
 
     @discardableResult
     public func deleteAlbumAndContents(withID albumID: String) -> [String] {
-        var albumIDs = [albumID]
-        var queue = [albumID]
-        while let current = queue.popLast() {
-            let childQuery = albumsTable.filter(albumParentId == current).select(albumId)
-            if let rows = try? database.safeRows(childQuery) {
-                for row in rows {
-                    if let childID = try? row.get(albumId) {
-                        albumIDs.append(childID)
-                        queue.append(childID)
-                    }
-                }
-            }
-        }
-
-        let picsQuery = picsTable.filter(albumIDs.contains(picAlbumId) && picDateDeleted == nil).select(picId)
-        var deletedPicIDs: [String] = []
-        if let rows = try? database.safeRows(picsQuery) {
-            for row in rows {
-                if let id = try? row.get(picId) {
-                    deletedPicIDs.append(id)
-                }
-            }
-        }
+        let (albumIDs, deletedPicIDs) = collectSubtree(forAlbumID: albumID)
         deletePics(withIDs: deletedPicIDs)
 
         for id in albumIDs where albumWasSynced(id: id) {
@@ -299,7 +232,6 @@ extension DataActor {
         return try? database.pluck(query).flatMap { try? $0.get(albumParentId) }
     }
 
-    /// Returns the ancestor chain for an album, ordered root-first and including the album itself.
     public func albumPath(forAlbumWithID albumID: String) -> [Album] {
         var chain: [Album] = []
         var currentID: String? = albumID
@@ -315,17 +247,6 @@ extension DataActor {
 
     // MARK: - Search
 
-    public func searchAlbums(matching searchText: String, sortedBy sortType: SortType) throws -> [Album] {
-        let pattern = "%\(searchText)%"
-        let query = albumsTable.filter(albumName.like(pattern, escape: nil))
-        let rows = try database.safeRows(query)
-        let albums = rows.map { row -> Album in
-            albumFrom(row: row, loadChildren: false)
-        }
-        populateCounts(for: albums)
-        return sortAlbum(albums, sortedBy: sortType)
-    }
-
     public func searchAlbums(
         matching searchText: String, in parentAlbum: Album?, sortedBy sortType: SortType
     ) throws -> [Album] {
@@ -335,9 +256,7 @@ extension DataActor {
             descendantIDs.contains(albumId) && albumName.like(pattern, escape: nil)
         )
         let rows = try database.safeRows(query)
-        let albums = rows.map { row -> Album in
-            albumFrom(row: row, loadChildren: false)
-        }
+        let albums = rows.map { albumFrom(row: $0) }
         populateCounts(for: albums)
         return sortAlbum(albums, sortedBy: sortType)
     }
@@ -346,13 +265,12 @@ extension DataActor {
         let ids = descendantAlbumIDs(of: albumID)
         guard !ids.isEmpty else { return [] }
         let query = albumsTable.filter(ids.contains(albumId))
-        let albums = (try? database.safeRows(query).map { albumFrom(row: $0, loadChildren: false) }) ?? []
+        let albums = (try? database.safeRows(query).map { albumFrom(row: $0) }) ?? []
         populateCounts(for: albums)
         return albums
     }
 
     private func descendantAlbumIDs(of parentID: String?) -> [String] {
-        // Iterative BFS: one query per level instead of one query per node
         let firstQuery: QueryType
         if let parentID {
             firstQuery = albumsTable.filter(albumParentId == parentID).select(albumId)

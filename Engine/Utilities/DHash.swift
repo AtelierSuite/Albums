@@ -2,8 +2,6 @@ import CoreGraphics
 
 public enum DHash: Sendable {
 
-    /// Computes a 64-bit difference hash for the given image.
-    /// Resizes to 9x8 grayscale, then compares each pixel to its right neighbor.
     public static func compute(from image: PlatformImage) -> UInt64? {
         guard let cgImage = image.cgImage else { return nil }
 
@@ -38,7 +36,6 @@ public enum DHash: Sendable {
         return hash
     }
 
-    /// Hamming distance between two hashes (number of differing bits).
     public static func hammingDistance(_ lhs: UInt64, _ rhs: UInt64) -> Int {
         (lhs ^ rhs).nonzeroBitCount
     }

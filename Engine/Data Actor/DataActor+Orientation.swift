@@ -25,7 +25,7 @@ extension DataActor {
         if existingFileURL != nil || !isMirroredToCloud {
             ensureImagesDirectoryExists()
             let relativePath = "\(Self.imagesDirectoryName)/\(id)"
-            let fileURL = existingFileURL ?? imageFileURL(forRelativePath: relativePath)
+            let fileURL = existingFileURL ?? mediaFileURL(forRelativePath: relativePath)
             do {
                 try data.write(to: fileURL, options: .atomic)
             } catch {
@@ -64,7 +64,7 @@ extension DataActor {
         guard let row = try? database.pluck(query),
               let path = (try? row.get(picFilePath)) ?? nil,
               isImagePath(path) else { return nil }
-        let url = imageFileURL(forRelativePath: path)
+        let url = mediaFileURL(forRelativePath: path)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 

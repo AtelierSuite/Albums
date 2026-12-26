@@ -6,8 +6,6 @@ public actor HashActor {
     nonisolated(unsafe) private static var _shared = HashActor(collectionID: PicLibrary.persistedCurrentID)
     public static var shared: HashActor { _shared }
 
-    /// Bumped to 2 when scanning switched from hashing originals to hashing thumbnails; older
-    /// hashes are treated as uncached and recomputed.
     public static let currentHashVersion = 2
 
     public static func switchLibrary(to collectionID: String) {
@@ -33,23 +31,7 @@ public actor HashActor {
 
     public init(collectionID: String) {
         self.collectionID = collectionID
-        let databaseFileName = "Hashes.db"
-        let fileManager = FileManager.default
-
-        let databaseURL: URL
-        if let appGroupURL = fileManager.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.tsubuzaki.IllustMate"
-        ) {
-            if collectionID == PicLibrary.defaultID {
-                databaseURL = appGroupURL.appendingPathComponent(databaseFileName)
-            } else {
-                let folderURL = appGroupURL.appendingPathComponent(collectionID)
-                try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
-                databaseURL = folderURL.appendingPathComponent(databaseFileName)
-            }
-        } else {
-            fatalError()
-        }
+        let databaseURL = PicLibrary.databaseURL(fileName: "Hashes.db", collectionID: collectionID)
 
         let database: Connection
         do {
@@ -73,13 +55,6 @@ public actor HashActor {
     }
 
     // MARK: - Read
-
-    public func cachedHash(forPicWithID picID: String) -> UInt64? {
-        let query = picHashesTable.filter(hashPicId == picID).select(hashValue)
-        guard let row = try? database.pluck(query),
-              let value = try? row.get(hashValue) else { return nil }
-        return UInt64(bitPattern: value)
-    }
 
     public func allCachedHashes() -> [(String, UInt64)] {
         let query = picHashesTable

@@ -46,13 +46,6 @@ public final class Pic: Identifiable, Hashable, @unchecked Sendable {
         return "\(id)-\(thumbnailSize)"
     }
 
-    public func thumbnail() -> PlatformImage? {
-        if let thumbnailData {
-            return PlatformImage(data: thumbnailData)
-        }
-        return nil
-    }
-
     public static func newFilename() -> String {
         let date = Date.now
         let dateFormatter = DateFormatter()

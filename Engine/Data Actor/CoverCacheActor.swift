@@ -31,23 +31,7 @@ public actor CoverCacheActor {
 
     public init(collectionID: String) {
         self.collectionID = collectionID
-        let databaseFileName = "CoverCache.db"
-        let fileManager = FileManager.default
-
-        let databaseURL: URL
-        if let appGroupURL = fileManager.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.tsubuzaki.IllustMate"
-        ) {
-            if collectionID == PicLibrary.defaultID {
-                databaseURL = appGroupURL.appendingPathComponent(databaseFileName)
-            } else {
-                let folderURL = appGroupURL.appendingPathComponent(collectionID)
-                try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
-                databaseURL = folderURL.appendingPathComponent(databaseFileName)
-            }
-        } else {
-            fatalError()
-        }
+        let databaseURL = PicLibrary.databaseURL(fileName: "CoverCache.db", collectionID: collectionID)
 
         let database: Connection
         do {

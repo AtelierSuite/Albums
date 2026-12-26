@@ -30,15 +30,4 @@ extension DataActor {
             return nil
         }
     }
-
-    public nonisolated func videoFileURL(forRelativePath path: String) -> URL {
-        databaseURL
-            .deletingLastPathComponent()
-            .appendingPathComponent(path)
-    }
-
-    public func deleteVideoFile(atRelativePath path: String) {
-        let fileURL = videoFileURL(forRelativePath: path)
-        try? FileManager.default.removeItem(at: fileURL)
-    }
 }

@@ -234,10 +234,6 @@ public enum CRC32 {
         }
         return value ^ 0xFFFF_FFFF
     }
-
-    public static func checksum(_ data: Data) -> UInt32 {
-        update(0, with: data)
-    }
 }
 
 private extension FixedWidthInteger {

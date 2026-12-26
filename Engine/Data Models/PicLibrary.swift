@@ -29,6 +29,19 @@ public final class PicLibrary: Identifiable, Hashable, @unchecked Sendable {
         hasher.combine(name)
     }
 
+    public static func databaseURL(fileName: String, collectionID: String) -> URL {
+        let fileManager = FileManager.default
+        guard let appGroupURL = fileManager.containerURL(
+            forSecurityApplicationGroupIdentifier: "group.com.tsubuzaki.IllustMate"
+        ) else {
+            fatalError()
+        }
+        guard collectionID != defaultID else { return appGroupURL.appendingPathComponent(fileName) }
+        let folderURL = appGroupURL.appendingPathComponent(collectionID)
+        try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        return folderURL.appendingPathComponent(fileName)
+    }
+
     public static func newID() -> String {
         let digits = String(format: "%08d", Int.random(in: 0...99_999_999))
         let chars = "abcdefghijklmnopqrstuvwxyz0123456789"
