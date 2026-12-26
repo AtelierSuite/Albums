@@ -15,23 +15,19 @@ struct StatusView: View {
     }
 
     enum StatusTitle {
-        // Photos table
         case duplicatesScanningComputingHashes
         case duplicatesScanningComparing
         case intelligentSortMoving
 
-        // Import table
         case importImporting
         case importCompleted(count: Int)
 
-        // More table
         case backupExporting
         case backupExportCompleted
         case backupRestoring
         case backupRestoreCompleted(count: Int)
         case backupRestoreError
 
-        // Custom (for dynamic strings like error messages)
         case custom(LocalizedStringKey, tableName: String? = nil)
 
         var text: Text {
@@ -89,34 +85,16 @@ struct StatusView: View {
                             .frame(maxWidth: .infinity)
                     }
                 }
-            case .success:
+            case .success, .error:
                 VStack(alignment: .center, spacing: 16.0) {
-                    Image(systemName: "checkmark.circle.fill")
+                    Image(systemName: type == .error ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                         .resizable()
                         .scaledToFit()
                         .frame(width: 64.0, height: 64.0)
                         .symbolRenderingMode(.multicolor)
                     title.text
                         .bold()
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                    if let message {
-                        message.text
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-            case .error:
-                VStack(alignment: .center, spacing: 16.0) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 64.0, height: 64.0)
-                        .symbolRenderingMode(.multicolor)
-                    title.text
-                        .bold()
-                        .foregroundStyle(.red)
+                        .foregroundStyle(type == .error ? Color.red : Color.primary)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                     if let message {

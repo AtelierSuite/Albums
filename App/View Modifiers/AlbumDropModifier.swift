@@ -7,14 +7,6 @@ struct AlbumDropModifier: ViewModifier {
     var onDropFiles: (([URL], Album) -> Void)?
     var album: Album
 
-    init(onDrop: (([Drop], Album) -> Void)? = nil,
-         onDropFiles: (([URL], Album) -> Void)? = nil,
-         album: Album) {
-        self.onDrop = onDrop
-        self.onDropFiles = onDropFiles
-        self.album = album
-    }
-
     func body(content: Content) -> some View {
         content
             .dropDestination(forDrops: { items in

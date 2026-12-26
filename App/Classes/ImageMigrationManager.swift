@@ -32,7 +32,7 @@ final class ImageMigrationManager {
         }
         beginMigration()
         for id in pendingIDs {
-            await migrate(libraryID: id, alreadyChecked: true)
+            await migrate(libraryID: id)
         }
         DatabaseMigrator.markLibraryV2MigrationComplete()
         endMigration()
@@ -46,18 +46,12 @@ final class ImageMigrationManager {
             return
         }
         beginMigration()
-        await migrate(libraryID: libraryID, dataActor: dataActor, alreadyChecked: true)
+        await migrate(libraryID: libraryID)
         endMigration()
     }
 
-    private func migrate(libraryID: String,
-                         dataActor: DataActor? = nil,
-                         alreadyChecked: Bool = false) async {
-        let dataActor = dataActor ?? DataActor.instance(for: libraryID)
-        if !alreadyChecked, await dataActor.isLibraryV2MigrationComplete() {
-            await LibrariesActor.shared.setLibraryMigrated(true, forID: libraryID)
-            return
-        }
+    private func migrate(libraryID: String) async {
+        let dataActor = DataActor.instance(for: libraryID)
         phase = .copying
         completed = 0
         total = 0

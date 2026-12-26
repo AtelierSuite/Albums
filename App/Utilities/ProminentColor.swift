@@ -7,14 +7,10 @@ import UIKit
 
 enum ProminentColor {
 
-    /// Calculates the primary, accent, and contrasting colors from thumbnail image data.
-    /// Primary is the most prominent color overall; accent is the most prominent
-    /// higher-saturation color that isn't the primary; contrasting is the next one after it.
     static func calculate(from thumbnailData: Data) -> PicColors? {
         guard let image = PlatformImage(data: thumbnailData),
               let cgImage = image.cgImage else { return nil }
 
-        // Downsample to a small size for fast processing
         let sampleSize = 32
         let width = sampleSize
         let height = sampleSize
@@ -37,7 +33,6 @@ enum ProminentColor {
         context.interpolationQuality = .low
         context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
 
-        // Quantize to 8 levels per channel (512 buckets)
         let shift = 5
         let bucketCount = 8 * 8 * 8
         var bucketCounts = [Int](repeating: 0, count: bucketCount)
@@ -53,7 +48,6 @@ enum ProminentColor {
             let blue = Int(pixelData[offset + 2])
             let alpha = Int(pixelData[offset + 3])
 
-            // Skip transparent pixels
             guard alpha > 128 else { continue }
 
             let bucketR = red >> shift
@@ -74,7 +68,6 @@ enum ProminentColor {
                                    blue: bucketSumB[bucket] / count)
         }
 
-        // Primary: the most populated bucket overall
         var primaryBucket = -1
         var primaryCount = 0
         for idx in 0..<bucketCount where bucketCounts[idx] > primaryCount {
@@ -89,8 +82,6 @@ enum ProminentColor {
 
         let primary = averageColor(primaryBucket)
 
-        // Accent and contrasting: the most populated higher-saturation buckets
-        // that aren't the primary, in descending order of prominence.
         let saturationThreshold = 0.35
         var saturatedBuckets: [(bucket: Int, count: Int)] = []
         for idx in 0..<bucketCount where idx != primaryBucket && bucketCounts[idx] > 0 {

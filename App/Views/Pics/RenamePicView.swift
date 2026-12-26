@@ -22,9 +22,7 @@ struct RenamePicView: View {
                 Button {
                     Task {
                         await DataActor.shared.renamePic(withID: pic.id, to: newPicName)
-                        await MainActor.run {
-                            dismiss()
-                        }
+                        dismiss()
                     }
                 } label: {
                     Text("Shared.Rename")

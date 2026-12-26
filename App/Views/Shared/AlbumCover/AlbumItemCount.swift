@@ -1,20 +1,9 @@
-import Engine
 import SwiftUI
 
 struct AlbumItemCount: View {
 
     let picCount: Int
     let albumCount: Int
-
-    init(picCount: Int, albumCount: Int) {
-        self.picCount = picCount
-        self.albumCount = albumCount
-    }
-
-    init(of album: Album) {
-        self.picCount = album.picCount()
-        self.albumCount = album.albumCount()
-    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 6.0) {

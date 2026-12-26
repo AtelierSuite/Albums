@@ -9,15 +9,8 @@ struct IntelligentSortView: View {
     @Environment(\.dismiss) var dismiss
 
     var scope: IntelligentSortManager.SortScope
-    var collectionID: String?
 
-    @State var sortManager: IntelligentSortManager
-
-    init(scope: IntelligentSortManager.SortScope, collectionID: String? = nil) {
-        self.scope = scope
-        self.collectionID = collectionID
-        self._sortManager = State(initialValue: IntelligentSortManager(collectionID: collectionID))
-    }
+    @State var sortManager = IntelligentSortManager()
 
     var body: some View {
         NavigationStack {

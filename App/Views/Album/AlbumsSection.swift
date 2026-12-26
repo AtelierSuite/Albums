@@ -3,8 +3,6 @@ import SwiftUI
 
 struct AlbumsSection<Content: View>: View {
 
-    @Environment(\.colorScheme) var colorScheme
-
     @Namespace var albumTransitionNamespace
 
     var albums: [Album]

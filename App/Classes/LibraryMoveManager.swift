@@ -219,11 +219,11 @@ actor LibraryMoveManager {
             guard let sourcePath = record.filePath else { return nil }
             switch mediaType {
             case .pic:
-                let sourceURL = sourceActor.imageFileURL(forRelativePath: sourcePath)
+                let sourceURL = sourceActor.mediaFileURL(forRelativePath: sourcePath)
                 guard let path = await destActor.adoptImageFile(from: sourceURL, id: record.id) else { return nil }
                 return Relocation(filePath: path, originalSynced: false, movedCloud: false)
             case .video:
-                let sourceURL = sourceActor.videoFileURL(forRelativePath: sourcePath)
+                let sourceURL = sourceActor.mediaFileURL(forRelativePath: sourcePath)
                 let ext = (sourcePath as NSString).pathExtension
                 guard let path = await destActor.adoptVideoFile(
                     from: sourceURL, id: record.id, fileExtension: ext.isEmpty ? "mov" : ext) else { return nil }

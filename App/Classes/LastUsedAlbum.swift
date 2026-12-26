@@ -22,10 +22,4 @@ enum LastUsedAlbum {
         map[collectionID] = albumID
         defaults?.set(map, forKey: key)
     }
-
-    static func clear(in collectionID: String) {
-        var map = all()
-        map[collectionID] = nil
-        defaults?.set(map, forKey: key)
-    }
 }

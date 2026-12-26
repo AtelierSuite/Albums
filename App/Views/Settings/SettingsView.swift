@@ -134,7 +134,6 @@ struct SettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: ViewPath.self) { viewPath in
             switch viewPath {
-            case .settingsDebug: SettingsExperimentsView()
             case .settingsAttributions: SettingsLicensesView()
             case .settingsLabsFileExplorer: LabsFileExplorerView()
             case .settingsLabsTestData: LabsTestDataView()
@@ -167,9 +166,7 @@ struct SettingsView: View {
     func loadAlbums() async {
         do {
             let albums = try await DataActor.shared.albumsWithCounts(sortedBy: .nameAscending)
-            await MainActor.run {
-                allAlbums = albums
-            }
+            allAlbums = albums
         } catch {
             debugPrint(error.localizedDescription)
         }

@@ -21,28 +21,6 @@ struct AlbumCover: View {
     var isDownloading: Bool = false
     var style: AlbumCoverStyle = .stack
 
-    init(
-        name: String,
-        length: CGFloat? = nil,
-        picCount: Int = 0,
-        albumCount: Int = 0,
-        primaryImage: Image? = nil,
-        secondaryImage: Image? = nil,
-        tertiaryImage: Image? = nil,
-        isDownloading: Bool = false,
-        style: AlbumCoverStyle = .stack
-    ) {
-        self.name = name
-        self.length = length
-        self.picCount = picCount
-        self.albumCount = albumCount
-        self.primaryImage = primaryImage
-        self.secondaryImage = secondaryImage
-        self.tertiaryImage = tertiaryImage
-        self.isDownloading = isDownloading
-        self.style = style
-    }
-
     var body: some View {
         switch style {
         case .stack:

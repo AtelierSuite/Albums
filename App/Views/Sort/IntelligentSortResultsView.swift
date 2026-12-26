@@ -1,8 +1,5 @@
 import Engine
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#endif
 
 struct IntelligentSortResultsView: View {
 
@@ -116,14 +113,11 @@ struct IntelligentSortResultsView: View {
                 Task {
                     await sortManager.commit()
                     let moves = sortManager.committedMoves
-                    let collectionID = sortManager.collectionID
-                    let message = await IntelligentSortManager.moveSummaryMessage(
-                        for: moves, collectionID: collectionID
-                    )
+                    let message = await IntelligentSortManager.moveSummaryMessage(for: moves)
                     ToastManager.shared.show(ToastItem(
                         message: message,
                         undo: moves.isEmpty ? nil : {
-                            await IntelligentSortManager.revert(moves, collectionID: collectionID)
+                            await IntelligentSortManager.revert(moves)
                         }
                     ))
                     dismiss()

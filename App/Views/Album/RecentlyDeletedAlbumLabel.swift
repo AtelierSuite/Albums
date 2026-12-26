@@ -93,28 +93,12 @@ struct RecentlyDeletedAlbumListRow: View {
     var count: Int
 
     var body: some View {
-        HStack(alignment: .center, spacing: 16.0) {
+        AlbumListRowLayout(id: "RecentlyDeleted",
+                           title: String(localized: "RecentlyDeleted.Title", table: "Albums")) {
             RecentlyDeletedAlbumCover(length: 48.0)
-            VStack(alignment: .leading, spacing: 2.0) {
-                Text("RecentlyDeleted.Title", tableName: "Albums")
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                Text("RecentlyDeleted.Count.\(count)", tableName: "Albums")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 11.0, height: 11.0)
-                .foregroundStyle(.primary.opacity(0.25))
-                .fontWeight(.bold)
+        } detail: {
+            Text("RecentlyDeleted.Count.\(count)", tableName: "Albums")
         }
-        .contentShape(.rect)
-        .padding([.leading, .trailing], 20.0)
-        .padding([.top, .bottom], 8.0)
     }
 }
 

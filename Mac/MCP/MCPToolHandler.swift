@@ -112,15 +112,7 @@ struct MCPToolHandler: Sendable {
         let recursive = args["recursive"]?.boolValue ?? false
         let sort = parseAlbumSort(args["sort"]?.stringValue)
 
-        let parentAlbum: Album?
-        if let parentID {
-            guard let found = await dataActor.album(for: parentID) else {
-                throw MCPToolError.notFound("Album not found: \(parentID)")
-            }
-            parentAlbum = found
-        } else {
-            parentAlbum = nil
-        }
+        let parentAlbum = try await validateAlbum(parentID, in: dataActor)
 
         let albums: [Album]
         if recursive {
@@ -149,15 +141,7 @@ struct MCPToolHandler: Sendable {
         let limit = min(max(args["limit"]?.intValue ?? 60, 1), 200)
         let sort = args["sort"]?.stringValue ?? "date_desc"
 
-        let album: Album?
-        if let albumID {
-            guard let found = await dataActor.album(for: albumID) else {
-                throw MCPToolError.notFound("Album not found: \(albumID)")
-            }
-            album = found
-        } else {
-            album = nil
-        }
+        let album = try await validateAlbum(albumID, in: dataActor)
 
         let totalCount = await dataActor.picCount(in: album)
         let pics: [Pic]
@@ -225,13 +209,7 @@ struct MCPToolHandler: Sendable {
         guard let pic = await dataActor.pic(forID: picID) else {
             throw MCPToolError.notFound("Pic not found: \(picID)")
         }
-        let thumbnail: Data?
-        if let existing = pic.thumbnailData {
-            thumbnail = existing
-        } else {
-            thumbnail = await dataActor.thumbnailData(forPicWithID: picID)
-        }
-        guard let data = thumbnail else {
+        guard let data = pic.thumbnailData else {
             throw MCPToolError.notFound("Thumbnail not available for pic: \(picID)")
         }
 
@@ -260,11 +238,7 @@ struct MCPToolHandler: Sendable {
             }
         }
         if imageData == nil {
-            if let existing = pic.thumbnailData {
-                imageData = existing
-            } else {
-                imageData = await dataActor.thumbnailData(forPicWithID: picID)
-            }
+            imageData = pic.thumbnailData
         }
         guard let rawData = imageData else {
             throw MCPToolError.notFound("Image data not available for pic: \(picID)")
@@ -300,10 +274,10 @@ struct MCPToolHandler: Sendable {
 
         let (libraryID, dataActor) = try await resolveDataActor(args)
         let albumID = optionalNonEmptyString(args["album_id"])
-        let albumName = try await validateAlbum(albumID, in: dataActor)
+        try await validateAlbum(albumID, in: dataActor)
         let skipDuplicates = args["skip_duplicates"]?.boolValue ?? false
 
-        if skipDuplicates, await isDuplicateImage(data, inLibrary: libraryID, albumID: albumID, albumName: albumName) {
+        if skipDuplicates, await isDuplicateImage(data, inLibrary: libraryID) {
             return try jsonResult([
                 "imported": false,
                 "skipped_duplicate": true
@@ -331,7 +305,7 @@ struct MCPToolHandler: Sendable {
         }
         let (libraryID, dataActor) = try await resolveDataActor(args)
         let albumID = optionalNonEmptyString(args["album_id"])
-        let albumName = try await validateAlbum(albumID, in: dataActor)
+        try await validateAlbum(albumID, in: dataActor)
         let skipDuplicates = args["skip_duplicates"]?.boolValue ?? false
         let customName = optionalNonEmptyString(args["name"])
         let folders = await authorizedFolders()
@@ -342,7 +316,6 @@ struct MCPToolHandler: Sendable {
                 customName: customName,
                 libraryID: libraryID,
                 albumID: albumID,
-                albumName: albumName,
                 skipDuplicates: skipDuplicates,
                 dataActor: dataActor
             )
@@ -372,7 +345,7 @@ struct MCPToolHandler: Sendable {
         }
         let (libraryID, dataActor) = try await resolveDataActor(args)
         let rootAlbumID = optionalNonEmptyString(args["album_id"])
-        let rootAlbumName = try await validateAlbum(rootAlbumID, in: dataActor)
+        try await validateAlbum(rootAlbumID, in: dataActor)
         let recursive = args["recursive"]?.boolValue ?? false
         let createSubalbums = args["create_subalbums"]?.boolValue ?? true
         let skipDuplicates = args["skip_duplicates"]?.boolValue ?? false
@@ -388,7 +361,6 @@ struct MCPToolHandler: Sendable {
                 at: folderURL,
                 libraryID: libraryID,
                 destinationAlbumID: rootAlbumID,
-                destinationAlbumName: rootAlbumName,
                 recursive: recursive,
                 createSubalbums: createSubalbums,
                 skipDuplicates: skipDuplicates,
@@ -646,7 +618,6 @@ struct MCPToolHandler: Sendable {
         customName: String?,
         libraryID: String,
         albumID: String?,
-        albumName: String?,
         skipDuplicates: Bool,
         dataActor: DataActor
     ) async throws -> SingleImportOutcome {
@@ -662,7 +633,7 @@ struct MCPToolHandler: Sendable {
                 throw MCPToolError.invalidArgument("Video exceeds maximum size of 2 GB: \(fileURL.lastPathComponent)")
             }
             if skipDuplicates, let poster = await Pic.makeVideoThumbnail(fileURL),
-               await isDuplicateImage(poster, inLibrary: libraryID, albumID: albumID, albumName: albumName) {
+               await isDuplicateImage(poster, inLibrary: libraryID) {
                 return SingleImportOutcome(picID: nil, name: baseName, mediaType: "video", skippedDuplicate: true)
             }
             let data = try Data(contentsOf: fileURL, options: .alwaysMapped)
@@ -689,7 +660,7 @@ struct MCPToolHandler: Sendable {
             throw MCPToolError.invalidArgument("Unsupported media file: \(fileURL.lastPathComponent)")
         }
 
-        if skipDuplicates, await isDuplicateImage(data, inLibrary: libraryID, albumID: albumID, albumName: albumName) {
+        if skipDuplicates, await isDuplicateImage(data, inLibrary: libraryID) {
             return SingleImportOutcome(picID: nil, name: baseName, mediaType: "pic", skippedDuplicate: true)
         }
 
@@ -704,7 +675,6 @@ struct MCPToolHandler: Sendable {
         at folderURL: URL,
         libraryID: String,
         destinationAlbumID: String?,
-        destinationAlbumName: String?,
         recursive: Bool,
         createSubalbums: Bool,
         skipDuplicates: Bool,
@@ -722,29 +692,24 @@ struct MCPToolHandler: Sendable {
             if values?.isDirectory == true {
                 guard recursive else { continue }
                 let nextAlbumID: String?
-                let nextAlbumName: String?
                 if createSubalbums {
                     let folderName = entry.lastPathComponent
                     if let existing = try await childAlbum(named: folderName, in: destinationAlbumID, dataActor: dataActor) {
                         nextAlbumID = existing.id
-                        nextAlbumName = existing.name
                     } else {
                         let created = await dataActor.createAlbum(folderName, parentAlbumID: destinationAlbumID)
                         nextAlbumID = created.id
-                        nextAlbumName = created.name
                         summary.createdAlbumCount += 1
                         summary.touchedAlbumIDs.insert(created.id)
                         if let destinationAlbumID { summary.touchedAlbumIDs.insert(destinationAlbumID) }
                     }
                 } else {
                     nextAlbumID = destinationAlbumID
-                    nextAlbumName = destinationAlbumName
                 }
                 let child = try await importDirectory(
                     at: entry,
                     libraryID: libraryID,
                     destinationAlbumID: nextAlbumID,
-                    destinationAlbumName: nextAlbumName,
                     recursive: true,
                     createSubalbums: createSubalbums,
                     skipDuplicates: skipDuplicates,
@@ -769,7 +734,6 @@ struct MCPToolHandler: Sendable {
                         customName: entry.deletingPathExtension().lastPathComponent,
                         libraryID: libraryID,
                         albumID: destinationAlbumID,
-                        albumName: destinationAlbumName,
                         skipDuplicates: skipDuplicates,
                         dataActor: dataActor
                     )
@@ -800,26 +764,18 @@ struct MCPToolHandler: Sendable {
         return children.first { $0.name == name }
     }
 
-    private func validateAlbum(_ albumID: String?, in dataActor: DataActor) async throws -> String? {
+    @discardableResult
+    private func validateAlbum(_ albumID: String?, in dataActor: DataActor) async throws -> Album? {
         guard let albumID else { return nil }
         guard let album = await dataActor.album(for: albumID) else {
             throw MCPToolError.notFound("Album not found: \(albumID)")
         }
-        return album.name
+        return album
     }
 
-    private func isDuplicateImage(
-        _ data: Data,
-        inLibrary libraryID: String,
-        albumID: String?,
-        albumName: String?
-    ) async -> Bool {
-        let libraryName = await LibrariesActor.shared.library(for: libraryID)?.name ?? ""
+    private func isDuplicateImage(_ data: Data, inLibrary libraryID: String) async -> Bool {
         let destination = SaveDestination.albums(
-            libraryID: libraryID,
-            libraryName: libraryName,
-            albumID: albumID,
-            albumName: albumName
+            libraryID: libraryID, libraryName: "", albumID: nil, albumName: nil
         )
         let matches = await DuplicateChecker.matches(for: [.image(data)], in: destination)
         return !matches.isEmpty

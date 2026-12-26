@@ -18,15 +18,17 @@ enum DeepLinkRouter {
         return .album(id: albumID, libraryID: libraryID)
     }
 
+    #if DEBUG
     static func sampleDataCounts(from url: URL) -> (pics: Int, albums: Int, legacyBlobs: Bool) {
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         func count(_ name: String) -> Int? {
             components?.queryItems?.first { $0.name == name }?.value.flatMap { Int($0) }
         }
-        return (count("pics") ?? Int.random(in: 11000...15000),
-                count("albums") ?? Int.random(in: 20...60),
+        return (max(count("pics") ?? Int.random(in: 11000...15000), 0),
+                max(count("albums") ?? Int.random(in: 20...60), 0),
                 (count("legacy") ?? 0) != 0)
     }
+    #endif
 
     static func open(_ destination: IntentNavigator.Destination,
                      navigation: NavigationManager,

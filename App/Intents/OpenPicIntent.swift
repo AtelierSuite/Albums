@@ -14,12 +14,6 @@ struct OpenPicIntent: OpenIntent {
         Summary("Open \(\.$target)", table: "Intents")
     }
 
-    init() {}
-
-    init(target: PicEntity) {
-        self.target = target
-    }
-
     @MainActor
     func perform() async throws -> some IntentResult {
         let pic = try await target.resolvedPic()
