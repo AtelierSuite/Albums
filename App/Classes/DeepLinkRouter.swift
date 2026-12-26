@@ -18,6 +18,17 @@ enum DeepLinkRouter {
         return .album(id: albumID, libraryID: libraryID)
     }
 
+    static func destination(for item: SpotlightItemID) async -> IntentNavigator.Destination? {
+        switch item.kind {
+        case .album:
+            return .album(id: item.itemID, libraryID: item.libraryID)
+        case .pic:
+            let pics = try? await DataActor.instance(for: item.libraryID).pics(withIDs: [item.itemID])
+            guard let pic = pics?.first else { return nil }
+            return .pic(id: pic.id, albumID: pic.containingAlbumID, libraryID: item.libraryID)
+        }
+    }
+
     #if DEBUG
     static func sampleDataCounts(from url: URL) -> (pics: Int, albums: Int, legacyBlobs: Bool) {
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
@@ -38,11 +49,14 @@ enum DeepLinkRouter {
             guard let library = await LibrariesActor.shared.library(for: libraryID) else { return }
             showLibrary(library, navigation: navigation, libraryManager: libraryManager)
         case .album(let albumID, let libraryID):
-            guard let library = await LibrariesActor.shared.library(for: libraryID),
-                  let album = await DataActor.instance(for: libraryID).album(for: albumID) else { return }
+            guard let library = await LibrariesActor.shared.library(for: libraryID) else { return }
+            let albumPath = await DataActor.instance(for: libraryID).albumPath(forAlbumWithID: albumID)
+            guard !albumPath.isEmpty else { return }
             showLibrary(library, navigation: navigation, libraryManager: libraryManager)
             try? await Task.sleep(for: .milliseconds(250))
-            navigation.push(.album(album: album), for: .collection)
+            for album in albumPath {
+                navigation.push(.album(album: album), for: .collection)
+            }
         case .pic(let picID, let albumID, let libraryID):
             guard let library = await LibrariesActor.shared.library(for: libraryID) else { return }
             showLibrary(library, navigation: navigation, libraryManager: libraryManager)
