@@ -9,6 +9,7 @@ struct PhotoGridEntry: TimelineEntry {
     let pics: [PhotostandDatabase.WidgetPic]
     let columns: Int
     let rows: Int
+    var isLocked: Bool = false
 }
 
 struct PhotoGridProvider: AppIntentTimelineProvider {
@@ -22,16 +23,21 @@ struct PhotoGridProvider: AppIntentTimelineProvider {
 
     func snapshot(for configuration: SelectAlbumForGridIntent, in context: Context) async -> PhotoGridEntry {
         let (columns, rows) = gridSize(for: context.family)
-        guard let album = configuration.album else {
+        let isLocked = PhotostandDatabase.isAppLocked
+        guard !isLocked, let album = configuration.album else {
             return PhotoGridEntry(date: .now, albumID: nil, albumName: nil, libraryID: nil, pics: [],
-                              columns: columns, rows: rows)
+                                  columns: columns, rows: rows, isLocked: isLocked)
         }
-        let libraryID = configuration.library?.id ?? album.libraryID
-        let count = columns * rows
-        let maxDim = gridMaxDimension(for: context.family)
-        let pics = PhotostandDatabase.fetchRandomPics(
-            inAlbumWithID: album.id, inLibraryWithID: libraryID, count: count, maxDimension: maxDim
+        let libraryID = PhotostandDatabase.resolvedLibraryID(
+            albumID: album.id, albumLibraryID: album.libraryID, selectedLibraryID: configuration.library?.id
         )
+        let pics = autoreleasepool {
+            PhotostandDatabase.fetchRandomPics(
+                inAlbumWithID: album.id, inLibraryWithID: libraryID, count: columns * rows,
+                maxDimension: gridMaxDimension(for: context.family)
+            )
+        }
+        Self.log.notice("PhotoGrid: fetched \(pics.count) image(s) for \(album.id, privacy: .public)")
         return PhotoGridEntry(
             date: .now,
             albumID: album.id,
@@ -44,59 +50,9 @@ struct PhotoGridProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: SelectAlbumForGridIntent, in context: Context) async -> Timeline<PhotoGridEntry> {
-        let (columns, rows) = gridSize(for: context.family)
-        guard let album = configuration.album else {
-            Self.log.notice("PhotoGrid timeline: no album configured")
-            let entry = PhotoGridEntry(
-                date: .now,
-                albumID: nil,
-                albumName: nil,
-                libraryID: nil,
-                pics: [],
-                columns: columns,
-                rows: rows
-            )
-            return Timeline(entries: [entry], policy: .never)
-        }
-
-        let libraryID = configuration.library?.id ?? album.libraryID
-        let count = columns * rows
-        let picCount = PhotostandDatabase.fetchPicCount(inAlbumWithID: album.id, inLibraryWithID: libraryID)
-        Self.log.notice("PhotoGrid timeline: album \(album.id, privacy: .public) pics=\(picCount) need=\(count)")
-
-        if picCount == 0 {
-            let entry = PhotoGridEntry(
-                date: .now,
-                albumID: album.id,
-                albumName: album.name,
-                libraryID: libraryID,
-                pics: [],
-                columns: columns,
-                rows: rows
-            )
-            return Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(86400)))
-        }
-
-        let maxDim = gridMaxDimension(for: context.family)
-
-        // Single entry refreshed every 24 hours to stay within memory limits
-        let pics: [PhotostandDatabase.WidgetPic] = autoreleasepool {
-            PhotostandDatabase.fetchRandomPics(
-                inAlbumWithID: album.id, inLibraryWithID: libraryID, count: count, maxDimension: maxDim
-            )
-        }
-        Self.log.notice("PhotoGrid timeline: fetched \(pics.count) image(s) for \(album.id, privacy: .public)")
-        let entry = PhotoGridEntry(
-            date: .now,
-            albumID: album.id,
-            albumName: album.name,
-            libraryID: libraryID,
-            pics: pics,
-            columns: columns,
-            rows: rows
-        )
-
-        return Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(86400)))
+        let entry = await snapshot(for: configuration, in: context)
+        let policy: TimelineReloadPolicy = entry.albumID == nil ? .never : .after(.now.addingTimeInterval(86400))
+        return Timeline(entries: [entry], policy: policy)
     }
 
     private func gridSize(for family: WidgetFamily) -> (columns: Int, rows: Int) {
@@ -112,7 +68,6 @@ struct PhotoGridProvider: AppIntentTimelineProvider {
         }
     }
 
-    /// Grid cells are much smaller than full widgets, so use smaller dimensions.
     private func gridMaxDimension(for family: WidgetFamily) -> CGFloat {
         switch family {
         case .systemSmall:

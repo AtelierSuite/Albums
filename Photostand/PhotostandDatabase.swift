@@ -43,6 +43,14 @@ struct PhotostandDatabase {
         let imageData: Data
     }
 
+    static var isAppLocked: Bool {
+        UserDefaults(suiteName: appGroupID)?.bool(forKey: "AppLockEnabled") ?? false
+    }
+
+    static func resolvedLibraryID(albumID: String, albumLibraryID: String, selectedLibraryID: String?) -> String {
+        albumID == rootAlbumID ? selectedLibraryID ?? albumLibraryID : albumLibraryID
+    }
+
     private static func appGroupURL() -> URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)
     }

@@ -16,7 +16,6 @@ struct IllustMateApp: App {
     @StateObject var navigation = NavigationManager()
     @StateObject var libraryManager = LibraryManager()
     @State var viewer = ViewerManager()
-    @State var concurrency = ConcurrencyManager()
     @State var photosManager = PhotosManager()
     @State var photosViewer = PhotosViewerManager()
     @State var auth = AuthenticationManager()
@@ -26,12 +25,14 @@ struct IllustMateApp: App {
     @State var importManager = ImportManager.shared
     @State var isImportingBackup: Bool = false
     @State var importedURL: URL?
-    @State var showLockCover: Bool = false
+    @State var showLockCover: Bool = AppLock.isEnabled
 
     @State var isShowingInternals: Bool = false
+    #if DEBUG
     @State var isSeedingData: Bool = false
     @State var seedCurrent: Int = 0
     @State var seedTotal: Int = 0
+    #endif
 
     @AppStorage("AppLockEnabled",
                 store: UserDefaults(suiteName: "group.com.tsubuzaki.IllustMate")) var isAppLockEnabled: Bool = false
@@ -65,7 +66,6 @@ struct IllustMateApp: App {
         .environmentObject(navigation)
         .environmentObject(libraryManager)
         .environment(viewer)
-        .environment(concurrency)
         .environment(photosManager)
         .environment(photosViewer)
         .environment(auth)
@@ -165,9 +165,11 @@ struct IllustMateApp: App {
             if url.scheme == "picmate", url.host == "internals" {
                 isShowingInternals = true
             }
+            #if DEBUG
             if url.scheme == "picmate", url.host == "entrophyrocks" {
                 handleSampleDataURL(url)
             }
+            #endif
             if url.scheme == "picmate", url.host == "reonboard" {
                 presentWelcome()
             }
@@ -209,6 +211,7 @@ struct IllustMateApp: App {
             }
             .macSheetSizing()
         }
+        #if DEBUG
         .sheet(isPresented: $isSeedingData) {
             StatusView(type: .inProgress,
                        title: .custom("Generating sample data…"),
@@ -217,6 +220,7 @@ struct IllustMateApp: App {
                 .phonePresentationDetents([.medium])
                 .interactiveDismissDisabled()
         }
+        #endif
         .fullScreenCover(isPresented: Binding(
             get: { imageMigration.isMigrating },
             set: { _ in }
@@ -246,6 +250,7 @@ struct IllustMateApp: App {
         try? FileManager.default.removeItem(at: url)
     }
 
+    #if DEBUG
     func handleSampleDataURL(_ url: URL) {
         let (picCount, albumCount, legacyBlobs) = DeepLinkRouter.sampleDataCounts(from: url)
         Task { @MainActor in
@@ -265,61 +270,56 @@ struct IllustMateApp: App {
             navigation.signalDataDeleted()
         }
     }
+    #endif
 
     var body: some Scene {
         WindowGroup {
-            ZStack {
-                mainContent
-                if showLockCover {
-                    LockScreenView()
-                        .environment(auth)
-                        .transition(.opacity)
+            mainContent
+                .background {
+                    LockCoverWindow(isPresented: showLockCover, auth: auth)
                 }
-            }
-            .animation(.easeInOut(duration: 0.3), value: showLockCover)
-            .onChange(of: scenePhase) { _, newValue in
-                if newValue == .background {
-                    WidgetCenter.shared.reloadTimelines(ofKind: "Photostand")
-                    WidgetCenter.shared.reloadTimelines(ofKind: "PhotoGrid")
-                    scheduleWidgetRefresh()
-                    scheduleICloudSync()
-                    webServer.stop()
-                    AlbumsShortcuts.updateAppShortcutParameters()
-                }
-                if newValue == .active {
-                    Task { await SyncManager.shared.refresh() }
-                    let currentVersion = Bundle.main.object(
-                        forInfoDictionaryKey: "CFBundleShortVersionString"
-                    ) as? String ?? ""
-                    if ViewerManager.picOpenCount >= 6,
-                       currentVersion != lastVersionPromptedForReview {
-                        lastVersionPromptedForReview = currentVersion
-                        requestReview()
+                .onChange(of: scenePhase) { _, newValue in
+                    if newValue == .background {
+                        WidgetCenter.shared.reloadTimelines(ofKind: "Photostand")
+                        WidgetCenter.shared.reloadTimelines(ofKind: "PhotoGrid")
+                        scheduleWidgetRefresh()
+                        scheduleICloudSync()
+                        webServer.stop()
+                        AlbumsShortcuts.updateAppShortcutParameters()
                     }
-                }
-                if isAppLockEnabled {
-                    switch newValue {
-                    case .inactive:
-                        showLockCover = true
-                    case .background:
-                        auth.lock()
-                        showLockCover = true
-                    case .active:
-                        if auth.isUnlocked {
-                            showLockCover = false
-                        } else {
-                            auth.authenticate()
+                    if newValue == .active {
+                        Task { await SyncManager.shared.refresh() }
+                        let currentVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+                        if ViewerManager.picOpenCount >= 6,
+                           currentVersion != lastVersionPromptedForReview {
+                            lastVersionPromptedForReview = currentVersion
+                            requestReview()
                         }
-                    @unknown default:
-                        break
+                    }
+                    if isAppLockEnabled {
+                        switch newValue {
+                        case .inactive:
+                            showLockCover = true
+                        case .background:
+                            auth.lock()
+                            showLockCover = true
+                        case .active:
+                            if auth.isUnlocked {
+                                showLockCover = false
+                            } else {
+                                showLockCover = true
+                                auth.authenticateOnActivation()
+                            }
+                        @unknown default:
+                            break
+                        }
                     }
                 }
-            }
-            .onChange(of: auth.isUnlocked) { _, isUnlocked in
-                if isUnlocked {
-                    showLockCover = false
+                .onChange(of: auth.isUnlocked) { _, isUnlocked in
+                    if isUnlocked {
+                        showLockCover = false
+                    }
                 }
-            }
         }
         .backgroundTask(.appRefresh(IllustMateApp.widgetRefreshTaskID)) {
             WidgetCenter.shared.reloadTimelines(ofKind: "Photostand")

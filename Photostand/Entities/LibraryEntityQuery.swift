@@ -1,5 +1,4 @@
 import AppIntents
-import WidgetKit
 
 extension LibraryEntity {
     static let defaultQuery = LibraryEntityQuery()

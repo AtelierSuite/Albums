@@ -6,11 +6,17 @@ class AuthenticationManager {
 
     var isUnlocked: Bool = false
     var isAuthenticating: Bool = false
+    @ObservationIgnored private var hasPromptedOnActivation: Bool = false
 
     #if os(macOS)
     private let policy: LAPolicy = .deviceOwnerAuthentication
     #else
-    private let policy: LAPolicy = .deviceOwnerAuthenticationWithBiometrics
+    // Biometric evaluation is unavailable during a lockout or when Face ID is denied.
+    private var policy: LAPolicy {
+        LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+            ? .deviceOwnerAuthenticationWithBiometrics
+            : .deviceOwnerAuthentication
+    }
     #endif
 
     var canAuthenticate: Bool {
@@ -25,18 +31,16 @@ class AuthenticationManager {
     }
 
     func authenticate() {
+        guard !isAuthenticating else { return }
+        let policy = policy
         let context = LAContext()
         context.localizedFallbackTitle = ""
         var error: NSError?
 
         guard context.canEvaluatePolicy(policy, error: &error) else {
-            #if os(macOS)
             if (error as? LAError)?.code == .passcodeNotSet {
                 isUnlocked = true
             }
-            #else
-            isUnlocked = true
-            #endif
             return
         }
 
@@ -54,7 +58,14 @@ class AuthenticationManager {
         }
     }
 
+    func authenticateOnActivation() {
+        guard !hasPromptedOnActivation else { return }
+        hasPromptedOnActivation = true
+        authenticate()
+    }
+
     func lock() {
         isUnlocked = false
+        hasPromptedOnActivation = false
     }
 }

@@ -1,6 +1,7 @@
 import CoreSpotlight
 import Engine
 import SwiftUI
+import WidgetKit
 
 struct SpotlightModifier: ViewModifier {
 
@@ -17,6 +18,7 @@ struct SpotlightModifier: ViewModifier {
                 Task { await SpotlightIndexer.shared.scheduleReconcile() }
             }
             .onChange(of: isAppLockEnabled) { _, _ in
+                WidgetCenter.shared.reloadAllTimelines()
                 Task { await SpotlightIndexer.shared.scheduleReconcile(after: .zero) }
             }
             .onReceive(NotificationCenter.default.publisher(for: .dataActorDidMutateLocally)) { note in
