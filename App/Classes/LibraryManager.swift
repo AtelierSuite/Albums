@@ -76,11 +76,14 @@ class LibraryManager: ObservableObject {
             await LibrariesActor.shared.insertRemoteLibraryStub(id: id)
         }
 
-        for id in await LibrariesActor.shared.confirmedSyncedLibraryIDs()
-        where !remoteZoneNames.contains(SyncMate.zoneName(for: id)) {
-            await LibrariesActor.shared.removeLibraryForRemoteDelete(id: id)
-            if currentLibrary.id == id {
-                await reloadList()
+        let syncedIDs = await LibrariesActor.shared.confirmedSyncedLibraryIDs()
+        if await SyncMate.shared.isAccountOfSyncedLibraries(syncedIDs, remoteZoneNames: remoteZoneNames),
+           remoteZoneNames.contains(SyncMate.librariesZoneName) {
+            for id in syncedIDs where !remoteZoneNames.contains(SyncMate.zoneName(for: id)) {
+                await LibrariesActor.shared.removeLibraryForRemoteDelete(id: id)
+                if currentLibrary.id == id {
+                    await reloadList()
+                }
             }
         }
 

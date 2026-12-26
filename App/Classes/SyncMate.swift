@@ -16,6 +16,7 @@ actor SyncMate {
     private var engine: CKSyncEngine?
     private let defaults = UserDefaults(suiteName: "group.com.tsubuzaki.IllustMate")
     private let stateKey = "CKSyncEngineState"
+    private let accountIDKey = "SyncedICloudAccountID"
 
     private var forcePushLibraries: Set<String> = []
 
@@ -159,6 +160,18 @@ actor SyncMate {
         guard !Self.isDisabledForScreenshots else { return nil }
         guard let zones = try? await container.privateCloudDatabase.allRecordZones() else { return nil }
         return Set(zones.map { $0.zoneID.zoneName })
+    }
+
+    func isAccountOfSyncedLibraries(_ libraryIDs: [String], remoteZoneNames: Set<String>) async -> Bool {
+        guard let accountID = try? await container.userRecordID().recordName else { return false }
+        if let knownAccountID = defaults?.string(forKey: accountIDKey) { return knownAccountID == accountID }
+        let distinctiveIDs = libraryIDs.filter { $0 != PicLibrary.defaultID }
+        guard distinctiveIDs.isEmpty
+                || distinctiveIDs.contains(where: { remoteZoneNames.contains(Self.zoneName(for: $0)) }) else {
+            return false
+        }
+        defaults?.set(accountID, forKey: accountIDKey)
+        return true
     }
 
     @discardableResult

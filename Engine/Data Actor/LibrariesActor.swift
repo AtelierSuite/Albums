@@ -240,17 +240,6 @@ extension LibrariesActor {
             .update(libraryMigratedV2 <- migrated))
     }
 
-    public func storageMode(forID id: String) -> String {
-        guard let row = try? database.pluck(librariesTable.filter(libraryId == id)) else {
-            return StorageMode.optimize.rawValue
-        }
-        return (try? row.get(libraryStorageMode)) ?? StorageMode.optimize.rawValue
-    }
-
-    public func setStorageMode(_ mode: String, forID id: String) {
-        _ = try? database.run(librariesTable.filter(libraryId == id).update(libraryStorageMode <- mode))
-    }
-
     public func downloadAllLibraryIDs() -> [String] {
         let query = librariesTable
             .filter(librarySyncEnabled == true && libraryMigratedV2 == true

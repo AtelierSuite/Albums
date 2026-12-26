@@ -51,8 +51,6 @@ extension OriginalsManager {
         return nil
     }
 
-    /// The on-disk name of a pic's original in the ubiquity container (e.g. `<id>.mov` for videos,
-    /// the bare id for images). Used to drive the download-progress query, which matches by filename.
     func cloudOriginalFilename(picID: String, in collectionID: String) -> String? {
         cloudURL(forPicID: picID, in: collectionID)?.lastPathComponent
     }

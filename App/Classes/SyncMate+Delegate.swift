@@ -165,7 +165,6 @@ extension SyncMate: CKSyncEngineDelegate {
                     .append(deletion.recordID.recordName)
             }
         }
-        // Purge local-only derived caches (hashes, colors) for remotely-deleted pics.
         for (collectionID, picIDs) in deletedPicIDsByCollection {
             await HashActor.instance(for: collectionID).deleteHashes(forPicIDs: picIDs)
             await PColorActor.instance(for: collectionID).deleteColors(forPicIDs: picIDs)
@@ -292,6 +291,11 @@ extension SyncMate: CKSyncEngineDelegate {
                 syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(recordID)])
             } else {
                 await applyRecord(serverRecord)
+                if await DataActor.instance(for: collectionID).hasUnsentEdit(
+                    recordID: recordID.recordName, recordType: serverRecord.recordType
+                ) {
+                    syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(recordID)])
+                }
             }
         } else if error.code == .zoneNotFound {
             syncEngine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: recordID.zoneID))])
