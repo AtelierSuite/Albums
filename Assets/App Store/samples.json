@@ -4,9 +4,9 @@
       "default": true,
       "cover": [
         "abydos-dunes",
-        "shiba-ramen",
-        "millennium-skyline",
-        "trinity-cathedral"
+        "kivotos-beach",
+        "sakura-street",
+        "millennium-skyline"
       ],
       "albums": [
         {
@@ -17,12 +17,12 @@
           "pics": [
             "kivotos-beach~copy",
             "sleepy-cat",
-            "momotalk-abydos",
+            "abydos-dunes",
             "kivotos-beach",
             "sleepy-cat~copy",
-            "angel24-receipt",
+            "abydos-dunes~copy",
             "fireworks",
-            "schale-schedule"
+            "fireworks~copy"
           ]
         },
         {
@@ -34,10 +34,27 @@
             "abydos-dunes",
             "abydos-classroom",
             "shiba-ramen",
-            "debt-notice",
+            "dunes-03",
             "abydos-night",
-            "ramen-receipt",
-            "momotalk-abydos"
+            "seaside-02",
+            "dunes-04",
+            "forest-02",
+            "mountains-02",
+            "city-05",
+            "waves-04",
+            "seaside-04",
+            "dunes-01",
+            "mountains-03",
+            "blobs-03",
+            "forest-01",
+            "sakura-street",
+            "fireworks",
+            "city-01",
+            "mountains-01",
+            "dunes-02",
+            "space-02",
+            "seaside-03",
+            "kivotos-beach"
           ],
           "albums": [
             {
@@ -46,10 +63,9 @@
                 "ja": "対策委員会"
               },
               "pics": [
-                "momotalk-abydos",
-                "debt-notice",
                 "abydos-classroom",
-                "abydos-dunes~crop"
+                "abydos-dunes",
+                "dunes-03"
               ]
             },
             {
@@ -58,17 +74,20 @@
                 "ja": "夜のサイクリング"
               },
               "pics": [
-                "abydos-night"
+                "abydos-night",
+                "city-02",
+                "city-03"
               ]
             },
             {
               "name": {
-                "en": "Shiba Seki",
-                "ja": "柴関ラーメン"
+                "en": "Lunch Break",
+                "ja": "お昼休み"
               },
               "pics": [
                 "shiba-ramen",
-                "ramen-receipt"
+                "tea-party",
+                "kivotos-beach"
               ]
             }
           ]
@@ -80,7 +99,9 @@
           },
           "pics": [
             "millennium-skyline",
-            "game-title"
+            "city-02",
+            "space-02",
+            "bauhaus-01"
           ]
         },
         {
@@ -90,7 +111,10 @@
           },
           "pics": [
             "trinity-cathedral",
-            "tea-party"
+            "tea-party",
+            "sakura-street",
+            "forest-03",
+            "forest-01"
           ]
         },
         {
@@ -99,7 +123,10 @@
             "ja": "ゲヘナ"
           },
           "pics": [
-            "gehenna-sunset"
+            "gehenna-sunset",
+            "city-03",
+            "city-05",
+            "shiba-ramen"
           ]
         },
         {
@@ -109,7 +136,9 @@
           },
           "pics": [
             "hyakkiyako-festival",
-            "fireworks"
+            "fireworks",
+            "sakura-street",
+            "tea-party"
           ]
         },
         {
@@ -152,12 +181,15 @@
         },
         {
           "name": {
-            "en": "Receipts",
-            "ja": "レシート"
+            "en": "Stargazers",
+            "ja": "天文部"
           },
           "pics": [
-            "angel24-receipt",
-            "ramen-receipt"
+            "space-01",
+            "space-02",
+            "space-03",
+            "aurora-01",
+            "aurora-02"
           ]
         }
       ],
@@ -166,188 +198,66 @@
         "sleepy-cat",
         "schale-office",
         "sakura-street",
-        "schale-schedule",
-        "momotalk-abydos",
+        "abydos-dunes",
         "fireworks",
         "tea-party",
-        "game-title",
+        "abydos-night",
         "gehenna-sunset",
         "hyakkiyako-festival",
         "millennium-skyline",
-        "aurora-08",
-        "bauhaus-05",
-        "city-11",
-        "blobs-02",
-        "mountains-04",
-        "dunes-04",
-        "aurora-02",
-        "space-04",
-        "bauhaus-12",
-        "mountains-01",
-        "mountains-02",
-        "dunes-10",
-        "dunes-11",
-        "blobs-04",
-        "forest-05",
-        "seaside-05",
-        "forest-08",
-        "seaside-03",
-        "city-02",
-        "waves-12",
-        "space-06",
-        "space-08",
-        "seaside-11",
-        "waves-11",
-        "dunes-01",
-        "forest-07",
-        "space-10",
-        "waves-03",
-        "bauhaus-03",
-        "city-12",
-        "waves-05",
-        "mountains-03",
-        "dunes-12",
-        "forest-10",
-        "bauhaus-07",
-        "dunes-05",
-        "mountains-11",
-        "aurora-06",
-        "city-09",
-        "aurora-07",
-        "bauhaus-06",
-        "forest-03",
-        "space-07",
-        "blobs-01",
-        "seaside-10",
-        "city-08",
-        "city-10",
-        "dunes-09",
-        "forest-01",
-        "bauhaus-09",
-        "waves-08",
-        "aurora-03",
-        "forest-09",
-        "waves-04",
-        "blobs-03",
-        "space-05",
-        "bauhaus-11",
-        "blobs-12",
+        "shiba-ramen",
+        "trinity-cathedral",
+        "abydos-classroom",
         "aurora-01",
-        "blobs-08",
-        "city-06",
-        "seaside-09",
-        "dunes-02",
-        "waves-02",
-        "aurora-04",
-        "city-03",
-        "blobs-06",
-        "waves-06",
-        "bauhaus-04",
-        "forest-12",
-        "city-01",
-        "seaside-02",
-        "seaside-12",
-        "space-11",
-        "forest-04",
-        "blobs-05",
-        "blobs-11",
-        "aurora-10",
-        "seaside-07",
-        "waves-07",
-        "forest-02",
-        "seaside-06",
-        "aurora-12",
-        "mountains-06",
-        "blobs-10",
-        "bauhaus-08",
-        "bauhaus-10",
-        "blobs-07",
-        "space-02",
-        "waves-01",
-        "bauhaus-02",
-        "blobs-09",
-        "space-09",
-        "city-05",
-        "seaside-04",
-        "space-01",
         "bauhaus-01",
-        "dunes-07",
-        "aurora-11",
-        "waves-09",
-        "city-07",
-        "mountains-09",
-        "dunes-06",
-        "dunes-08",
-        "mountains-12",
-        "mountains-05",
-        "city-04",
-        "aurora-05",
-        "mountains-08",
-        "space-03",
-        "forest-11",
+        "blobs-01",
+        "city-01",
+        "dunes-01",
+        "forest-01",
+        "mountains-01",
         "seaside-01",
-        "aurora-09",
-        "waves-10",
-        "mountains-10",
-        "mountains-07",
-        "space-12",
+        "space-01",
+        "waves-01",
+        "aurora-02",
+        "bauhaus-02",
+        "blobs-02",
+        "city-02",
+        "dunes-02",
+        "forest-02",
+        "mountains-02",
+        "seaside-02",
+        "space-02",
+        "waves-02",
+        "aurora-03",
+        "bauhaus-03",
+        "blobs-03",
+        "city-03",
         "dunes-03",
-        "seaside-08",
-        "forest-06"
-      ]
-    },
-    {
-      "name": {
-        "en": "Schale Office",
-        "ja": "シャーレ業務"
-      },
-      "cover": [
-        "schale-office",
-        "schale-schedule",
-        "angel24-receipt",
-        "momotalk-abydos"
-      ],
-      "albums": [
-        {
-          "name": {
-            "en": "Schedules",
-            "ja": "予定表"
-          },
-          "pics": [
-            "schale-schedule"
-          ]
-        },
-        {
-          "name": {
-            "en": "Expenses",
-            "ja": "経費"
-          },
-          "pics": [
-            "angel24-receipt",
-            "ramen-receipt"
-          ]
-        }
-      ],
-      "pics": [
-        "schale-office",
-        "momotalk-abydos",
-        "schale-schedule",
-        "angel24-receipt"
-      ]
-    },
-    {
-      "name": {
-        "en": "Summer in Kivotos",
-        "ja": "キヴォトスの夏"
-      },
-      "sync": true,
-      "albums": [],
-      "pics": [
-        "kivotos-beach",
-        "fireworks",
-        "hyakkiyako-festival",
-        "sakura-street",
-        "sleepy-cat"
+        "forest-03",
+        "mountains-03",
+        "seaside-03",
+        "space-03",
+        "waves-03",
+        "aurora-04",
+        "bauhaus-04",
+        "blobs-04",
+        "city-04",
+        "dunes-04",
+        "forest-04",
+        "mountains-04",
+        "seaside-04",
+        "space-04",
+        "waves-04",
+        "aurora-05",
+        "bauhaus-05",
+        "blobs-05",
+        "city-05",
+        "dunes-05",
+        "forest-05",
+        "mountains-05",
+        "seaside-05",
+        "space-05",
+        "waves-05"
       ]
     }
   ],
@@ -368,10 +278,6 @@
       "en": "Millennium skyline",
       "ja": "ミレニアムの夜景"
     },
-    "game-title": {
-      "en": "Tales Saga title screen",
-      "ja": "テイルズ・サガ タイトル画面"
-    },
     "trinity-cathedral": {
       "en": "Trinity cathedral",
       "ja": "トリニティの大聖堂"
@@ -387,22 +293,6 @@
     "fireworks": {
       "en": "Fireworks",
       "ja": "花火"
-    },
-    "angel24-receipt": {
-      "en": "Angel 24 receipt",
-      "ja": "エンジェル24のレシート"
-    },
-    "ramen-receipt": {
-      "en": "Ramen receipt",
-      "ja": "ラーメンのレシート"
-    },
-    "momotalk-abydos": {
-      "en": "MomoTalk screenshot",
-      "ja": "モモトークのスクショ"
-    },
-    "schale-schedule": {
-      "en": "Weekly schedule",
-      "ja": "週間予定"
     },
     "schale-office": {
       "en": "Schale office",
@@ -428,9 +318,205 @@
       "en": "Revival plan",
       "ja": "復興計画"
     },
-    "debt-notice": {
-      "en": "Repayment notice",
-      "ja": "返済のお知らせ"
+    "aurora-01": {
+      "en": "Northern lights 1",
+      "ja": "北の光 1"
+    },
+    "bauhaus-01": {
+      "en": "Design class 1",
+      "ja": "デザイン実習 1"
+    },
+    "blobs-01": {
+      "en": "Ink study 1",
+      "ja": "インク習作 1"
+    },
+    "city-01": {
+      "en": "City lights 1",
+      "ja": "街明かり 1"
+    },
+    "dunes-01": {
+      "en": "Desert patrol 1",
+      "ja": "砂漠巡回 1"
+    },
+    "forest-01": {
+      "en": "Field notes 1",
+      "ja": "自然観察 1"
+    },
+    "mountains-01": {
+      "en": "Field trip 1",
+      "ja": "校外学習 1"
+    },
+    "seaside-01": {
+      "en": "Coast trail 1",
+      "ja": "浜辺の小道 1"
+    },
+    "space-01": {
+      "en": "Stargazing 1",
+      "ja": "星空観測 1"
+    },
+    "waves-01": {
+      "en": "Ocean studies 1",
+      "ja": "海洋研究 1"
+    },
+    "aurora-02": {
+      "en": "Northern lights 2",
+      "ja": "北の光 2"
+    },
+    "bauhaus-02": {
+      "en": "Design class 2",
+      "ja": "デザイン実習 2"
+    },
+    "blobs-02": {
+      "en": "Ink study 2",
+      "ja": "インク習作 2"
+    },
+    "city-02": {
+      "en": "City lights 2",
+      "ja": "街明かり 2"
+    },
+    "dunes-02": {
+      "en": "Desert patrol 2",
+      "ja": "砂漠巡回 2"
+    },
+    "forest-02": {
+      "en": "Field notes 2",
+      "ja": "自然観察 2"
+    },
+    "mountains-02": {
+      "en": "Field trip 2",
+      "ja": "校外学習 2"
+    },
+    "seaside-02": {
+      "en": "Coast trail 2",
+      "ja": "浜辺の小道 2"
+    },
+    "space-02": {
+      "en": "Stargazing 2",
+      "ja": "星空観測 2"
+    },
+    "waves-02": {
+      "en": "Ocean studies 2",
+      "ja": "海洋研究 2"
+    },
+    "aurora-03": {
+      "en": "Northern lights 3",
+      "ja": "北の光 3"
+    },
+    "bauhaus-03": {
+      "en": "Design class 3",
+      "ja": "デザイン実習 3"
+    },
+    "blobs-03": {
+      "en": "Ink study 3",
+      "ja": "インク習作 3"
+    },
+    "city-03": {
+      "en": "City lights 3",
+      "ja": "街明かり 3"
+    },
+    "dunes-03": {
+      "en": "Desert patrol 3",
+      "ja": "砂漠巡回 3"
+    },
+    "forest-03": {
+      "en": "Field notes 3",
+      "ja": "自然観察 3"
+    },
+    "mountains-03": {
+      "en": "Field trip 3",
+      "ja": "校外学習 3"
+    },
+    "seaside-03": {
+      "en": "Coast trail 3",
+      "ja": "浜辺の小道 3"
+    },
+    "space-03": {
+      "en": "Stargazing 3",
+      "ja": "星空観測 3"
+    },
+    "waves-03": {
+      "en": "Ocean studies 3",
+      "ja": "海洋研究 3"
+    },
+    "aurora-04": {
+      "en": "Northern lights 4",
+      "ja": "北の光 4"
+    },
+    "bauhaus-04": {
+      "en": "Design class 4",
+      "ja": "デザイン実習 4"
+    },
+    "blobs-04": {
+      "en": "Ink study 4",
+      "ja": "インク習作 4"
+    },
+    "city-04": {
+      "en": "City lights 4",
+      "ja": "街明かり 4"
+    },
+    "dunes-04": {
+      "en": "Desert patrol 4",
+      "ja": "砂漠巡回 4"
+    },
+    "forest-04": {
+      "en": "Field notes 4",
+      "ja": "自然観察 4"
+    },
+    "mountains-04": {
+      "en": "Field trip 4",
+      "ja": "校外学習 4"
+    },
+    "seaside-04": {
+      "en": "Coast trail 4",
+      "ja": "浜辺の小道 4"
+    },
+    "space-04": {
+      "en": "Stargazing 4",
+      "ja": "星空観測 4"
+    },
+    "waves-04": {
+      "en": "Ocean studies 4",
+      "ja": "海洋研究 4"
+    },
+    "aurora-05": {
+      "en": "Northern lights 5",
+      "ja": "北の光 5"
+    },
+    "bauhaus-05": {
+      "en": "Design class 5",
+      "ja": "デザイン実習 5"
+    },
+    "blobs-05": {
+      "en": "Ink study 5",
+      "ja": "インク習作 5"
+    },
+    "city-05": {
+      "en": "City lights 5",
+      "ja": "街明かり 5"
+    },
+    "dunes-05": {
+      "en": "Desert patrol 5",
+      "ja": "砂漠巡回 5"
+    },
+    "forest-05": {
+      "en": "Field notes 5",
+      "ja": "自然観察 5"
+    },
+    "mountains-05": {
+      "en": "Field trip 5",
+      "ja": "校外学習 5"
+    },
+    "seaside-05": {
+      "en": "Coast trail 5",
+      "ja": "浜辺の小道 5"
+    },
+    "space-05": {
+      "en": "Stargazing 5",
+      "ja": "星空観測 5"
+    },
+    "waves-05": {
+      "en": "Ocean studies 5",
+      "ja": "海洋研究 5"
     }
   }
 }

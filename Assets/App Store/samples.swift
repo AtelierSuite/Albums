@@ -33,6 +33,9 @@ func render(_ name: String) -> Data? {
         .first { FileManager.default.fileExists(atPath: $0.path) }
         ?? scriptDir.appendingPathComponent("Samples/\(parts[0]).svg")
     guard let svg = try? String(contentsOf: svgURL, encoding: .utf8),
+          !svg.localizedCaseInsensitiveContains("href="),
+          !svg.localizedCaseInsensitiveContains("<script"),
+          !svg.localizedCaseInsensitiveContains("url(http"),
           let image = NSImage(data: Data(localized(svg).utf8)) else {
         print("could not read \(svgURL.path)")
         return nil
@@ -85,6 +88,10 @@ func renderPics(in value: Any) {
         for (key, child) in dictionary {
             if key == "pics" || key == "cover", let names = child as? [String] {
                 for name in names where !rendered.contains(name) {
+                    guard name.range(of: #"^[a-z0-9-]+(~copy|~crop)?$"#, options: .regularExpression) != nil else {
+                        allOK = false
+                        continue
+                    }
                     rendered.insert(name)
                     guard let data = render(name),
                           (try? data.write(to: outDir.appendingPathComponent("\(name).jpg"))) != nil else {
