@@ -179,8 +179,25 @@ struct TextSet {
 
     func draw(_ index: Int, device: Device, in context: CGContext) {
         let line = lines[index]
+        var x = (device.canvas.width / 2 - line.ink.midX).rounded()
+        // Proportional Japanese glyphs can extend past Core Text’s reported bounds.
+        let mask = bitmap(CGSize(width: device.canvas.width, height: device.band.rounded()), alpha: true)
+        mask.textMatrix = .identity
+        mask.textPosition = CGPoint(x: x, y: baseline - device.canvas.height + CGFloat(mask.height))
+        CTLineDraw(line.line, mask)
+        let pixels = mask.data!.assumingMemoryBound(to: UInt8.self)
+        var left = mask.width, right = -1
+        for y in 0..<mask.height {
+            let row = pixels.advanced(by: y * mask.bytesPerRow)
+            for column in 0..<mask.width where row[column * 4 + 3] >= 32 {
+                left = min(left, column)
+                right = max(right, column)
+            }
+        }
+        require(left > 0 && right >= left && right < mask.width - 1, "Missing or clipped headline")
+        x += CGFloat((mask.width - left - right - 1) / 2)
         context.textMatrix = .identity
-        context.textPosition = CGPoint(x: (device.canvas.width / 2 - line.ink.midX).rounded(), y: baseline)
+        context.textPosition = CGPoint(x: x, y: baseline)
         CTLineDraw(line.line, context)
     }
 }
