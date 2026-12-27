@@ -34,6 +34,21 @@ struct MacRootView: View {
     #endif
 
     var body: some View {
+        #if DEBUG && ATELIER_SCREENSHOTS
+        MainSplitView()
+            .preferredColorScheme(.dark)
+            .task {
+                Tips.hideAllTipsForTesting()
+                await ScreenshotSeeder.load(libraryManager, navigation: navigation)
+                if ScreenshotSeeder.findsDuplicates {
+                    for _ in 0..<100 where !ScreenshotSeeder.didOpenTargets {
+                        try? await Task.sleep(for: .milliseconds(100))
+                    }
+                    guard ScreenshotSeeder.didOpenTargets else { return }
+                }
+                ScreenshotWindow.staged()
+            }
+        #else
         MainSplitView()
             .modifier(SpotlightModifier())
             .modifier(ContentCredentialsModifier())
@@ -162,6 +177,7 @@ struct MacRootView: View {
                 }
                 .macSheetSizing()
             }
+        #endif
     }
 
     private func handle(_ url: URL) {

@@ -6,7 +6,11 @@ import Photos
 @Observable
 class PhotosManager {
 
+    #if DEBUG && ATELIER_SCREENSHOTS
+    var authorizationStatus: PHAuthorizationStatus = .denied
+    #else
     var authorizationStatus: PHAuthorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+    #endif
 
     func requestAuthorization() async {
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)

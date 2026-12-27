@@ -25,12 +25,9 @@ public actor LibrariesActor {
 
     public init() {
         let databaseFileName = "Libraries.db"
-        let fileManager = FileManager.default
 
         let databaseURL: URL
-        if let appGroupURL = fileManager.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.tsubuzaki.IllustMate"
-        ) {
+        if let appGroupURL = PicLibrary.storageDirectory {
             databaseURL = appGroupURL.appendingPathComponent(databaseFileName)
         } else {
             fatalError()
@@ -107,9 +104,7 @@ public actor LibrariesActor {
         let trimmedName = name.trimmingCharacters(in: .whitespaces)
 
         let fileManager = FileManager.default
-        if let appGroupURL = fileManager.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.tsubuzaki.IllustMate"
-        ) {
+        if let appGroupURL = PicLibrary.storageDirectory {
             let folderURL = appGroupURL.appendingPathComponent(id)
             try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
         }
@@ -171,9 +166,7 @@ public actor LibrariesActor {
 
     private func removeLibraryFiles(for id: String) {
         let fileManager = FileManager.default
-        guard let appGroupURL = fileManager.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.tsubuzaki.IllustMate"
-        ) else { return }
+        guard let appGroupURL = PicLibrary.storageDirectory else { return }
         guard id == PicLibrary.defaultID else {
             try? fileManager.removeItem(at: appGroupURL.appendingPathComponent(id))
             return
@@ -359,9 +352,7 @@ extension LibrariesActor {
 
     private func ensureFolder(for id: String) {
         let fileManager = FileManager.default
-        if let appGroupURL = fileManager.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.tsubuzaki.IllustMate"
-        ) {
+        if let appGroupURL = PicLibrary.storageDirectory {
             let folderURL = appGroupURL.appendingPathComponent(id)
             if !fileManager.fileExists(atPath: folderURL.path) {
                 try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)

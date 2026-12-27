@@ -15,7 +15,6 @@ enum ScreenshotSeeder {
     private struct Library: Decodable {
         let `default`: Bool?
         let name: String?
-        let sync: Bool?
         let cover: [String]?
         let albums: [Album]
         let pics: [String]
@@ -49,9 +48,6 @@ enum ScreenshotSeeder {
             if await dataActor.isLibraryV2MigrationComplete() {
                 await LibrariesActor.shared.setLibraryMigrated(true, forID: libraryID)
             }
-            if library.sync == true {
-                await LibrariesActor.shared.setSyncEnabled(true, forID: libraryID)
-            }
             for album in library.albums {
                 await seed(album, parentID: nil, into: dataActor)
             }
@@ -83,7 +79,12 @@ enum ScreenshotSeeder {
     }
 
     static var isActive: Bool {
-        UserDefaults.standard.bool(forKey: "ScreenshotMode")
+        #if ATELIER_SCREENSHOTS && (targetEnvironment(simulator) || os(macOS))
+        Bundle.main.object(forInfoDictionaryKey: "AtelierScreenshotBuild") as? Bool == true &&
+            UserDefaults.standard.bool(forKey: "ScreenshotMode")
+        #else
+        false
+        #endif
     }
 
     static var albumToOpen: String? {
@@ -136,14 +137,33 @@ enum ScreenshotSeeder {
     }
 
     static func seedIfNeeded() async {
-        let seedURL = URL.documentsDirectory.appendingPathComponent("ScreenshotSeed")
-        guard let data = try? Data(contentsOf: seedURL.appendingPathComponent("manifest.json")),
+        guard isActive else { return }
+        #if os(macOS) && ATELIER_SCREENSHOTS
+        let base = PicLibrary.screenshotFolder
+        #else
+        let base = URL.cachesDirectory
+        #endif
+        let seedURL = base.appending(path: "ScreenshotSeed")
+        let marker = PicLibrary.databaseURL(fileName: "Samples.ready", collectionID: PicLibrary.defaultID)
+        guard !FileManager.default.fileExists(atPath: marker.path()),
+              let data = try? Data(contentsOf: seedURL.appending(path: "manifest.json")),
               let manifest = try? JSONDecoder().decode(Manifest.self, from: data) else { return }
         var seeding = Seeding(seedURL: seedURL, titles: manifest.titles ?? [:])
         for library in manifest.libraries {
             await seeding.seed(library)
         }
-        try? FileManager.default.removeItem(at: seedURL)
+        try? Data().write(to: marker, options: .atomic)
+    }
+
+    @MainActor
+    static func load(_ libraries: LibraryManager, navigation: NavigationManager) async {
+        guard isActive else { return }
+        resetNavigation()
+        await seedIfNeeded()
+        await applyAlbumStyle()
+        await libraries.loadLibraries()
+        await openRequestedAlbum(in: navigation)
+        navigation.signalDataChanged()
     }
 }
 #endif

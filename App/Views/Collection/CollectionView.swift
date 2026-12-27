@@ -28,6 +28,15 @@ struct CollectionView: View {
             }
             .task(id: libraryManager.hasLoadedLibraries) {
                 guard libraryManager.hasLoadedLibraries, !hasRestoredPath else { return }
+                #if DEBUG
+                if ScreenshotSeeder.isActive {
+                    if navigation.collectionTabPath.isEmpty {
+                        navigation.collectionTabPath = [.library(id: PicLibrary.defaultID)]
+                    }
+                    hasRestoredPath = true
+                    return
+                }
+                #endif
                 navigation.collectionTabPath = await navigation.restoredLibraryPath(
                     currentLibraryID: libraryManager.currentLibrary.id,
                     isPhotosModeEnabled: isPhotosModeEnabled
