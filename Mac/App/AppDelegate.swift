@@ -7,19 +7,35 @@ import WidgetKit
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
 
+    #if DEBUG && ATELIER_SCREENSHOTS
+    lazy var model = AppModel()
+    #else
     let model = AppModel()
+    #endif
     private var mainWindowController: MainWindowController?
     private var settingsWindowController: SettingsWindowController?
     private lazy var appLock = AppLockController(auth: model.auth)
     private let backgroundSync = BackgroundSyncScheduler()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        #if DEBUG && ATELIER_SCREENSHOTS && os(macOS)
+        ScreenshotWindow.listen()
+        #endif
         NSWindow.allowsAutomaticWindowTabbing = false
         NSApp.mainMenu = MainMenuBuilder.build()
+        #if DEBUG
+        if ScreenshotSeeder.isActive { return }
+        #endif
         appLock.start()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if ScreenshotSeeder.isActive {
+            showMainWindow()
+            return
+        }
+        #endif
         UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
         model.mcpServer.configure(navigation: model.navigation, auth: model.auth)
         showMainWindow()
@@ -33,6 +49,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
+        #if DEBUG
+        if ScreenshotSeeder.isActive { return }
+        #endif
         Task { await SyncManager.shared.refresh() }
     }
 
@@ -57,8 +76,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
+        #if DEBUG && ATELIER_SCREENSHOTS
+        guard urls.count == 1, let folder = urls.first,
+              folder.isFileURL, folder.standardizedFileURL == PicLibrary.screenshotFolder.standardizedFileURL else { return }
+        _ = folder.startAccessingSecurityScopedResource()
+        #else
         showMainWindow()
         model.openRequests.urls.append(contentsOf: urls)
+        #endif
     }
 
     func application(_ application: NSApplication, continue userActivity: NSUserActivity,

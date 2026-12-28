@@ -36,6 +36,9 @@ class LibraryManager: ObservableObject {
         }
         switchActors(to: currentLibrary.id)
         hasLoadedLibraries = true
+        #if DEBUG
+        if ScreenshotSeeder.isActive { return }
+        #endif
         await SpotlightIndexer.shared.scheduleReconcile()
     }
 

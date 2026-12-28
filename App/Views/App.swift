@@ -95,22 +95,8 @@ struct IllustMateApp: App {
         }
         .task {
             UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
-            #if DEBUG
-            if ScreenshotSeeder.isActive {
-                ScreenshotSeeder.resetNavigation()
-                await ScreenshotSeeder.seedIfNeeded()
-                await ScreenshotSeeder.applyAlbumStyle()
-                Tips.hideAllTipsForTesting()
-            }
-            #endif
             await libraryManager.loadLibraries()
             AlbumsShortcuts.updateAppShortcutParameters()
-            #if DEBUG
-            if ScreenshotSeeder.isActive {
-                navigation.signalDataChanged()
-                await ScreenshotSeeder.openRequestedAlbum(in: navigation)
-            }
-            #endif
             await imageMigration.runPendingMigrations()
             presentWelcomeIfNeeded()
             if !isShowingWelcome {
@@ -273,6 +259,32 @@ struct IllustMateApp: App {
     #endif
 
     var body: some Scene {
+        #if DEBUG && ATELIER_SCREENSHOTS && targetEnvironment(simulator)
+        WindowGroup {
+            Group {
+                if UIDevice.current.userInterfaceIdiom == .phone {
+                    CollectionView()
+                } else {
+                    MainSplitView()
+                }
+            }
+            .environment(importManager)
+            .environmentObject(navigation)
+            .environmentObject(libraryManager)
+            .environment(viewer)
+            .environment(photosManager)
+            .environment(photosViewer)
+            .environment(auth)
+            .environment(pipManager)
+            .environment(webServer)
+            .environment(imageMigration)
+            .preferredColorScheme(.dark)
+            .task {
+                Tips.hideAllTipsForTesting()
+                await ScreenshotSeeder.load(libraryManager, navigation: navigation)
+            }
+        }
+        #else
         WindowGroup {
             mainContent
                 .background {
@@ -330,6 +342,7 @@ struct IllustMateApp: App {
             scheduleICloudSync()
             await SyncManager.shared.backgroundSync()
         }
+        #endif
     }
 }
 

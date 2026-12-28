@@ -3,6 +3,42 @@ import Foundation
 public final class PicLibrary: Identifiable, Hashable, @unchecked Sendable {
     public static let defaultID = "__default__"
 
+    #if DEBUG && ATELIER_SCREENSHOTS && (targetEnvironment(simulator) || os(macOS))
+    #if os(macOS)
+    public static var screenshotFolder: URL {
+        let defaults = UserDefaults.standard
+        guard let token = defaults.string(forKey: "ScreenshotRun"), let run = UUID(uuidString: token),
+              let language = defaults.string(forKey: "ScreenshotLanguage"), ["en", "ja"].contains(language),
+              defaults.string(forKey: "AtelierCaptureRoot") == run.uuidString,
+              Bundle.main.object(forInfoDictionaryKey: "AtelierScreenshotBuild") as? Bool == true else {
+            preconditionFailure("Use capture-mac.sh")
+        }
+        return URL.downloadsDirectory.appending(path: run.uuidString).appending(path: language)
+    }
+    #endif
+
+    private static let sampleDirectory: URL = {
+        precondition(Bundle.main.object(forInfoDictionaryKey: "AtelierScreenshotBuild") as? Bool == true)
+        #if os(macOS)
+        let url = screenshotFolder.appending(path: "Database")
+        #else
+        guard let token = UserDefaults.standard.string(forKey: "ScreenshotRun"),
+              let run = UUID(uuidString: token) else { preconditionFailure("Use capture.sh") }
+        let url = URL.cachesDirectory.appending(path: "AlbumScreenshots").appending(path: run.uuidString)
+        #endif
+        try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }()
+    #endif
+
+    static var storageDirectory: URL? {
+        #if DEBUG && ATELIER_SCREENSHOTS && (targetEnvironment(simulator) || os(macOS))
+        sampleDirectory
+        #else
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.tsubuzaki.IllustMate")
+        #endif
+    }
+
     public static var persistedCurrentID: String {
         UserDefaults(suiteName: "group.com.tsubuzaki.IllustMate")?
             .string(forKey: "CurrentCollectionID") ?? defaultID
@@ -31,9 +67,7 @@ public final class PicLibrary: Identifiable, Hashable, @unchecked Sendable {
 
     public static func databaseURL(fileName: String, collectionID: String) -> URL {
         let fileManager = FileManager.default
-        guard let appGroupURL = fileManager.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.tsubuzaki.IllustMate"
-        ) else {
+        guard let appGroupURL = PicLibrary.storageDirectory else {
             fatalError()
         }
         guard collectionID != defaultID else { return appGroupURL.appendingPathComponent(fileName) }
