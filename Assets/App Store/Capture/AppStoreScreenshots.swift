@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import XCTest
 
 struct Stage {
@@ -20,6 +21,8 @@ enum Action {
     case wait(String, String)
     case press(Double, Double)
     case hold(String, String)
+    case preview(String, String)
+    case hideSidebar
 }
 
 final class AppStoreScreenshots: XCTestCase {
@@ -40,22 +43,41 @@ final class AppStoreScreenshots: XCTestCase {
             "-ScreenshotOpenAlbum", localized("Downloads", "ダウンロード"), "-ScreenshotFindDuplicates", "YES"
         ])
         let collection = stage("Abydos", "アビドス")
-        if device == "iPad" {
-            let overview = stage("Abydos", "アビドス", ["-ScreenshotOpenPic", localized("Beach day", "海の日")])
+        let tablet = device == "iPad"
+        func preview(_ en: String, _ ja: String) -> [Action] {
+            tablet ? [.preview(en, ja)] : []
+        }
+        let grid = stage("Abydos", "アビドス", [
+            "-ScreenshotAlbumStyle", "grid", "-ScreenshotAlbumColumnCount", "3"
+        ], preview("Millennium skyline", "ミレニアムの夜景"))
+        let stars = stage("Stargazers", "天文部", [
+            "-ScreenshotOpenAlbum", localized("Stargazers", "天文部")
+        ] + (tablet ? ["-ScreenshotOpenPic", localized("Stargazing 2", "星空観測 2")] : []), preview("Stargazing 2", "星空観測 2"))
+        let details = stage("Date Added", "追加日", [
+            "-ScreenshotOpenAlbum", localized("Abydos", "アビドス"),
+            "-ScreenshotOpenPic", localized("Night ride", "夜のサイクリング"), "-ScreenshotInfo", "YES"
+        ])
+        let selection = stage("3 Items", "3個の項目", [
+            "-ScreenshotOpenAlbum", localized("Scenery", "風景"), "-ScreenshotSelection", "YES"
+        ])
+        if tablet {
+            let overview = stage("Abydos", "アビドス", [], preview("Beach day", "海の日"))
             let club = stage("Night Rides", "夜のサイクリング", [
-                "-ScreenshotOpenAlbum", localized("Abydos", "アビドス"),
-                "-ScreenshotOpenPic", localized("Abydos at noon", "昼のアビドス")
+                "-ScreenshotOpenAlbum", localized("Abydos", "アビドス")
+            ], preview("Abydos at noon", "昼のアビドス"))
+            let picture = stage("Sakura street", "桜並木", [], [
+                .preview("Sakura street", "桜並木"), .hideSidebar
             ])
-            return ["01-collection": overview, "02-nested": club, "03-duplicates": duplicates]
+            return [
+                "01-collection": overview, "02-nested": club, "03-duplicates": duplicates,
+                "04-styles": grid, "05-album": stars, "06-viewer": picture, "07-details": details,
+                "08-select": selection
+            ]
         }
         return [
-            "01-collection": collection,
-            "02-styles": stage("Abydos", "アビドス", [
-                "-ScreenshotAlbumStyle", "grid", "-ScreenshotAlbumColumnCount", "3"
-            ]),
-            "03-nested": nested,
+            "01-collection": collection, "02-styles": grid, "03-nested": nested, "04-album": stars,
             "05-viewer": stage("Beach day", "海の日", ["-ScreenshotOpenPic", localized("Beach day", "海の日")]),
-            "06-duplicates": duplicates
+            "06-duplicates": duplicates, "07-details": details, "08-select": selection
         ]
     }
 
@@ -94,9 +116,9 @@ final class AppStoreScreenshots: XCTestCase {
         let plan = try XCTUnwrap(environment["SCREENSHOT_IDS"]).split(separator: ",").map(String.init)
         let only = Set((environment["ONLY"] ?? "").split(separator: ",").map(String.init))
         XCTAssertEqual(Set(plan), Set(stages.keys))
-        XCTAssertTrue((3...10).contains(plan.count))
+        XCTAssertTrue(plan.count == 8)
         XCTAssertTrue(only.isSubset(of: Set(plan)))
-        guard only.isSubset(of: Set(plan)), Set(plan) == Set(stages.keys), (3...10).contains(plan.count) else { return }
+        guard only.isSubset(of: Set(plan)), Set(plan) == Set(stages.keys), plan.count == 8 else { return }
         var first = true
         for name in plan where only.isEmpty || only.contains(name) {
             print("Staging \(device)/\(language)/\(name)")
@@ -177,8 +199,49 @@ final class AppStoreScreenshots: XCTestCase {
         }
     }
 
+    func pressVisibleControl(_ name: String, sidebar: Bool = false) throws {
+        let json = try drive(["snapshot", "-i", "--json"])
+        let result = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
+        let data = result?["data"] as? [String: Any]
+        let nodes = try XCTUnwrap(data?["nodes"] as? [[String: Any]])
+        let targets = nodes.filter { node in
+            if sidebar {
+                let bar = node["coveredBy"] as? [String: Any]
+                return node["label"] as? String == name && node["kind"] as? String == "button"
+                    && (node["hittable"] as? Bool == true || (bar?["kind"] as? String == "navigation-bar"
+                        && bar?["persistentBar"] as? Bool == true))
+            }
+            return node["identifier"] as? String == name && node["kind"] as? String == "image"
+                && node["hittable"] as? Bool == true
+        }
+        guard targets.count == 1, let box = targets.first?["rect"] as? [String: Double],
+              let x = box["x"], let y = box["y"], let w = box["width"], let h = box["height"],
+              w > 0, h > 0 else { return XCTFail("Missing visible control for \(name)") }
+        try drive(["press", String(x + w / 2), String(y + h / 2), "--settle"])
+    }
+
     func perform(_ action: Action) throws {
         switch action {
+        case .preview(let en, let ja):
+            let title = localized(en, ja)
+            let heading = "[navigation-bar] \"\(title)\""
+            let tree = try waitForLabel(title)
+            if !tree.contains(heading) {
+                try drive(["wait", "stable", "500", "30000"])
+                let ready = try waitForLabel(title)
+                if !ready.contains(heading) {
+                    try pressVisibleControl("pic:" + title)
+                }
+            }
+            try waitForLabel(heading)
+        case .hideSidebar:
+            let control = localized("Hide Sidebar", "サイドバーを非表示")
+            let collapsed = localized("Show Sidebar", "サイドバーを表示")
+            if try !drive(["snapshot", "-i"]).contains(collapsed) {
+                try waitForLabel(control)
+                try pressVisibleControl(control, sidebar: true)
+            }
+            try waitForLabel(collapsed)
         case .wait(let english, let japanese):
             try waitForLabel(localized(english, japanese))
         case .tap(let english, let japanese):
@@ -192,14 +255,41 @@ final class AppStoreScreenshots: XCTestCase {
         }
     }
 
+    func showsDynamicIsland(_ data: Data) throws -> Bool {
+        guard device == "iPhone" else { return false }
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let row = CGRect(x: 0, y: image.height * 31 / 1000, width: image.width, height: 1)
+        let strip = try XCTUnwrap(image.cropping(to: row))
+        let bitmap = try XCTUnwrap(CGContext(data: nil, width: image.width, height: 1, bitsPerComponent: 8,
+                                             bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(),
+                                             bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        bitmap.draw(strip, in: CGRect(x: 0, y: 0, width: image.width, height: 1))
+        let pixels = try XCTUnwrap(bitmap.data).assumingMemoryBound(to: UInt8.self)
+        func black(_ percent: Int) -> Bool { pixels[image.width * percent / 100] < 8 }
+        return !black(32) && !black(68) && [40, 46, 50, 58, 61].allSatisfy(black)
+    }
+
     func capture(_ name: String) throws {
-        let pending = directory.appendingPathComponent(".\(name)-\(UUID().uuidString).png")
-        defer { try? FileManager.default.removeItem(at: pending) }
-        try drive(["screenshot", pending.path, "--pixel-density", device == "iPhone" ? "3" : "2",
-                   "--normalize-status-bar"])
-        let data = try Data(contentsOf: pending)
-        XCTAssertGreaterThan(data.count, 10000)
-        try data.write(to: directory.appendingPathComponent("\(name).png"), options: .atomic)
+        for attempt in 1...6 {
+            let pending = directory.appendingPathComponent(".\(name)-\(UUID().uuidString).png")
+            defer { try? FileManager.default.removeItem(at: pending) }
+            try drive(["screenshot", pending.path, "--pixel-density", device == "iPhone" ? "3" : "2",
+                       "--normalize-status-bar"])
+            let data = try Data(contentsOf: pending)
+            if try showsDynamicIsland(data) {
+                guard attempt < 6 else { return XCTFail("Simulator kept drawing its hardware overlay on \(name)") }
+                print("Waiting for the simulator overlay to clear on \(name)")
+                try drive(["wait", "stable", "500", "30000"])
+                let stage = try XCTUnwrap(stages[name])
+                let tree = try waitForLabel(localized(stage.english, stage.japanese))
+                guard tree.contains(identifier) else { return XCTFail("Unexpected foreground app for \(name)") }
+                continue
+            }
+            XCTAssertGreaterThan(data.count, 10000)
+            try data.write(to: directory.appendingPathComponent("\(name).png"), options: .atomic)
+            return
+        }
     }
 }
 

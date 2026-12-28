@@ -95,6 +95,10 @@ enum ScreenshotSeeder {
         UserDefaults.standard.string(forKey: "ScreenshotOpenPic")
     }
 
+    static var selectsPics: Bool {
+        UserDefaults.standard.bool(forKey: "ScreenshotSelection")
+    }
+
     static var findsDuplicates: Bool {
         UserDefaults.standard.bool(forKey: "ScreenshotFindDuplicates")
     }

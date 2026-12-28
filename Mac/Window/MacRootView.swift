@@ -40,11 +40,15 @@ struct MacRootView: View {
             .task {
                 Tips.hideAllTipsForTesting()
                 await ScreenshotSeeder.load(libraryManager, navigation: navigation)
-                if ScreenshotSeeder.findsDuplicates {
+                if ScreenshotSeeder.findsDuplicates || ScreenshotSeeder.selectsPics || ScreenshotSeeder.picToOpen != nil {
                     for _ in 0..<100 where !ScreenshotSeeder.didOpenTargets {
                         try? await Task.sleep(for: .milliseconds(100))
                     }
                     guard ScreenshotSeeder.didOpenTargets else { return }
+                }
+                if ScreenshotSeeder.picToOpen != nil {
+                    guard NSApp.windows.contains(where: { $0.isVisible && $0.windowController is ViewerWindowController }) else { return }
+                    NSApp.windows.filter { $0.windowController is MainWindowController }.forEach { $0.orderOut(nil) }
                 }
                 ScreenshotWindow.staged()
             }

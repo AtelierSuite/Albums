@@ -195,6 +195,11 @@ struct PicViewer: ViewerLayout {
                                    pixelSize: displayedPixelSize, albumName: containingAlbumName))
         .onAppear {
             showImageSize = showResolutionByDefault
+            #if DEBUG && ATELIER_SCREENSHOTS
+            if ScreenshotSeeder.isActive && UserDefaults.standard.bool(forKey: "ScreenshotInfo") {
+                isInfoPresented = true
+            }
+            #endif
         }
         #if os(macOS)
         .onReceive(NotificationCenter.default.publisher(for: .viewerCopyCommand)) { _ in

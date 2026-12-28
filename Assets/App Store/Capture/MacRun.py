@@ -251,7 +251,7 @@ def main():
     root = Path(os.environ.get("SCREENSHOT_ROOT", base))
     ids = [row.split("\t")[1] for row in output([base / "compose.swift", "--list", "Mac"]).splitlines()]
     only = set(filter(None, os.getenv("ONLY", "").split(",")))
-    if not 3 <= len(ids) <= 10 or set(ids) != set(SCENES) or not only.issubset(SCENES):
+    if len(ids) != 8 or set(ids) != set(SCENES) or not only.issubset(SCENES):
         raise ValueError("Mac staging does not match compose.swift")
     with MacSession(APP, args.build) as session:
         for lang in args.languages or ["en", "ja"]:
@@ -272,24 +272,37 @@ def main():
 
 
 APP = "Albums"
-def collection(album=None, duplicates=False):
+def collection(album=None, picture=None, mode=None):
     def stage(text, folder):
         options = ["-ScreenshotRun", Path(folder).parent.name, "-ScreenshotLanguage", Path(folder).name,
                    "-AtelierWaitForStage", "YES"]
         if album:
             options += ["-ScreenshotOpenAlbum", text(*album)]
-        if duplicates:
+        if picture:
+            options += ["-ScreenshotOpenPic", text(*picture)]
+        if mode == "duplicates":
             options += ["-ScreenshotFindDuplicates", "YES"]
-        return options, folder, "auto" if duplicates else "main"
+        elif mode == "grid":
+            options += ["-ScreenshotAlbumStyle", "grid", "-ScreenshotAlbumColumnCount", "4"]
+        elif mode == "details":
+            options += ["-ScreenshotInfo", "YES"]
+        elif mode == "select":
+            options += ["-ScreenshotSelection", "YES"]
+        window = "auto" if mode == "duplicates" else "sheet" if mode == "details" else "main"
+        return options, folder, window
     return stage
 
 
 SCENES = {
     "01-collection": collection(),
     "02-nested": collection(("Abydos", "アビドス")),
-    "03-duplicates": collection(("Downloads", "ダウンロード"), duplicates=True)
+    "03-duplicates": collection(("Downloads", "ダウンロード"), mode="duplicates"),
+    "04-styles": collection(mode="grid"),
+    "05-album": collection(("Stargazers", "天文部")),
+    "06-viewer": collection(picture=("Sakura street", "桜並木")),
+    "07-details": collection(("Abydos", "アビドス"), ("Night ride", "夜のサイクリング"), "details"),
+    "08-select": collection(("Scenery", "風景"), mode="select"),
 }
-
 
 
 if __name__ == "__main__":

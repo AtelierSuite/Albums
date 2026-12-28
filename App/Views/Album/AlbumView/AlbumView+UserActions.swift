@@ -169,7 +169,13 @@ extension AlbumView {
     func openScreenshotTargetsIfNeeded() {
         guard ScreenshotSeeder.isActive, ScreenshotSeeder.canOpenTargets, !ScreenshotSeeder.didOpenTargets,
               currentAlbum?.name == ScreenshotSeeder.albumToOpen else { return }
-        if ScreenshotSeeder.findsDuplicates {
+        if ScreenshotSeeder.selectsPics {
+            guard pics.count >= 6 else { return }
+            ScreenshotSeeder.didOpenTargets = true
+            if UIDevice.current.userInterfaceIdiom == .pad { openPic(pics[2], in: pics) }
+            isSelectingPics = true
+            selectedPics = [pics[0], pics[2], pics[5]]
+        } else if ScreenshotSeeder.findsDuplicates {
             ScreenshotSeeder.didOpenTargets = true
             isDuplicateCheckerPresented = true
         } else if let name = ScreenshotSeeder.picToOpen, let pic = pics.first(where: { $0.name == name }) {

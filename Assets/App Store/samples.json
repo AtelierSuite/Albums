@@ -148,17 +148,35 @@
           },
           "pics": [
             "mountains-01",
-            "mountains-02",
-            "mountains-03",
-            "mountains-04",
             "seaside-01",
-            "seaside-02",
-            "seaside-03",
-            "seaside-04",
             "forest-01",
-            "forest-02",
             "dunes-01",
-            "dunes-02"
+            "city-01",
+            "waves-01",
+            "mountains-02",
+            "seaside-02",
+            "forest-02",
+            "dunes-02",
+            "city-02",
+            "waves-02",
+            "mountains-03",
+            "seaside-03",
+            "forest-03",
+            "dunes-03",
+            "city-03",
+            "waves-03",
+            "mountains-04",
+            "seaside-04",
+            "forest-04",
+            "dunes-04",
+            "city-04",
+            "waves-04",
+            "mountains-05",
+            "seaside-05",
+            "forest-05",
+            "dunes-05",
+            "city-05",
+            "waves-05"
           ]
         },
         {
@@ -186,10 +204,62 @@
           },
           "pics": [
             "space-01",
+            "aurora-04",
             "space-02",
+            "abydos-night",
+            "city-03",
+            "mountains-01",
+            "seaside-02",
+            "space-05",
+            "aurora-05",
+            "space-04",
+            "millennium-skyline",
+            "city-02",
+            "forest-01",
+            "city-01",
             "space-03",
             "aurora-01",
+            "aurora-03",
+            "fireworks",
+            "city-05",
             "aurora-02"
+          ],
+          "albums": [
+            {
+              "name": {
+                "en": "Observatory",
+                "ja": "観測所"
+              },
+              "pics": [
+                "space-04",
+                "space-02",
+                "aurora-03",
+                "abydos-night"
+              ]
+            },
+            {
+              "name": {
+                "en": "Night walks",
+                "ja": "星空散歩"
+              },
+              "pics": [
+                "city-01",
+                "forest-02",
+                "seaside-03",
+                "city-04"
+              ]
+            },
+            {
+              "name": {
+                "en": "Sky charts",
+                "ja": "星図"
+              },
+              "pics": [
+                "space-01",
+                "space-05",
+                "space-03"
+              ]
+            }
           ]
         }
       ],
