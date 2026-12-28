@@ -133,21 +133,22 @@ final class AppStoreScreenshots: XCTestCase {
                 try drive(["home"])
                 first = false
             }
-            try drive(launch)
-            for action in stage.actions { try perform(action) }
-            let anchor = localized(stage.english, stage.japanese)
-            try waitForLabel(anchor)
-            try drive(["wait", "stable", "500", "30000"])
-            let tree = try waitForLabel(anchor)
-            XCTAssertTrue(tree.contains(identifier), "Unexpected foreground app for \(name)")
-            XCTAssertTrue(tree.localizedCaseInsensitiveContains(anchor), "Expected \(anchor) in \(name)")
-            XCTAssertFalse(tree.contains("Permission Alert"))
-            if let audit = environment["SCREENSHOT_HIERARCHY"] {
-                let folder = URL(fileURLWithPath: audit).appendingPathComponent("\(device)/\(language)")
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try tree.write(to: folder.appendingPathComponent("\(name).txt"), atomically: true, encoding: .utf8)
+            try capture(name) {
+                try drive(launch)
+                for action in stage.actions { try perform(action) }
+                let anchor = localized(stage.english, stage.japanese)
+                try waitForLabel(anchor)
+                try drive(["wait", "stable", "500", "30000"])
+                let tree = try waitForLabel(anchor)
+                XCTAssertTrue(tree.contains(identifier), "Unexpected foreground app for \(name)")
+                XCTAssertTrue(tree.localizedCaseInsensitiveContains(anchor), "Expected \(anchor) in \(name)")
+                XCTAssertFalse(tree.contains("Permission Alert"))
+                if let audit = environment["SCREENSHOT_HIERARCHY"] {
+                    let folder = URL(fileURLWithPath: audit).appendingPathComponent("\(device)/\(language)")
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    try tree.write(to: folder.appendingPathComponent("\(name).txt"), atomically: true, encoding: .utf8)
+                }
             }
-            try capture(name)
         }
     }
 
@@ -255,29 +256,60 @@ final class AppStoreScreenshots: XCTestCase {
         }
     }
 
-    func showsDynamicIsland(_ data: Data) throws -> Bool {
-        guard device == "iPhone" else { return false }
-        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
-        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
-        let row = CGRect(x: 0, y: image.height * 31 / 1000, width: image.width, height: 1)
-        let strip = try XCTUnwrap(image.cropping(to: row))
-        let bitmap = try XCTUnwrap(CGContext(data: nil, width: image.width, height: 1, bitsPerComponent: 8,
-                                             bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(),
-                                             bitmapInfo: CGImageAlphaInfo.none.rawValue))
-        bitmap.draw(strip, in: CGRect(x: 0, y: 0, width: image.width, height: 1))
-        let pixels = try XCTUnwrap(bitmap.data).assumingMemoryBound(to: UInt8.self)
-        func black(_ percent: Int) -> Bool { pixels[image.width * percent / 100] < 8 }
-        return !black(32) && !black(68) && [40, 46, 50, 58, 61].allSatisfy(black)
+    enum StatusBar {
+        case clear, returnLink, hardwareOverlay
     }
 
-    func capture(_ name: String) throws {
+    func statusBar(_ data: Data) throws -> StatusBar {
+        guard device == "iPhone" else { return .clear }
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let width = image.width
+        let height = image.height * 55 / 1000
+        let strip = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: 0, width: width, height: height)))
+        let bitmap = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                             bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(),
+                                             bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        bitmap.draw(strip, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let pixels = try XCTUnwrap(bitmap.data).assumingMemoryBound(to: UInt8.self)
+        let stride = bitmap.bytesPerRow
+        var corner = [UInt8]()
+        for sampleRow in (image.height * 39 / 1000)..<height {
+            let row = UnsafeBufferPointer(start: pixels.advanced(by: sampleRow * stride), count: width)
+            corner.append(contentsOf: row[(width * 11 / 1000)..<(width * 135 / 1000)])
+        }
+        let background = Int(try XCTUnwrap(corner.sorted().dropFirst(corner.count / 2).first))
+        if corner.lazy.filter({ abs(Int($0) - background) > 76 }).count > corner.count / 50 {
+            return .returnLink
+        }
+        let island = pixels.advanced(by: image.height * 31 / 1000 * stride)
+        func black(_ percent: Int) -> Bool { island[width * percent / 100] < 8 }
+        if !black(32) && !black(68) && [40, 46, 50, 58, 61].allSatisfy(black) {
+            return .hardwareOverlay
+        }
+        return .clear
+    }
+
+    func capture(_ name: String, stageScene: () throws -> Void) throws {
+        try stageScene()
+        var reopened = false
         for attempt in 1...6 {
             let pending = directory.appendingPathComponent(".\(name)-\(UUID().uuidString).png")
             defer { try? FileManager.default.removeItem(at: pending) }
             try drive(["screenshot", pending.path, "--pixel-density", device == "iPhone" ? "3" : "2",
                        "--normalize-status-bar"])
             let data = try Data(contentsOf: pending)
-            if try showsDynamicIsland(data) {
+            switch try statusBar(data) {
+            case .clear:
+                break
+            case .returnLink:
+                guard !reopened, attempt < 6 else { return XCTFail("Previous app still visible on \(name)") }
+                print("Reopening \(name) to clear the previous app link")
+                try drive(["home"])
+                try stageScene()
+                reopened = true
+                continue
+            case .hardwareOverlay:
                 guard attempt < 6 else { return XCTFail("Simulator kept drawing its hardware overlay on \(name)") }
                 print("Waiting for the simulator overlay to clear on \(name)")
                 try drive(["wait", "stable", "500", "30000"])
